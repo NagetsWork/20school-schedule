@@ -48,7 +48,7 @@ def today_str() -> str:
 
 
 def get_html(url: str) -> str:
-    r = requests.get(url, headers=HEADERS, timeout=25)
+    r = requests.get(url, headers=HEADERS, timeout=15)
     r.raise_for_status()
     return r.text
 
@@ -110,7 +110,7 @@ def find_schedule_images(article_html: str, article_url: str) -> list[str]:
 
 def download_data_url(image_url: str) -> str | None:
     try:
-        r = requests.get(image_url, headers=HEADERS, timeout=30)
+        r = requests.get(image_url, headers=HEADERS, timeout=20)
         r.raise_for_status()
         mime = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
         if not mime.startswith("image/"):
@@ -153,7 +153,7 @@ def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: s
         f"{base_url}/chat/completions",
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         json=body,
-        timeout=90,
+        timeout=50,
     )
     if r.status_code >= 400:
         print(f"[llm] HTTP {r.status_code}: {r.text[:600]}")
@@ -184,29 +184,43 @@ def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str
 
     pub_urls = []
     seen = set()
-    for page in (day_url, BASE_URL):
+
+    try:
+        html = get_html(day_url)
+        found_links = find_pub_links(html, day_url)
+        print(f"[debug] {date_str}: {day_url} -> {len(found_links)} links")
+        for u in found_links:
+            if u not in seen:
+                seen.add(u)
+                pub_urls.append(u)
+    except Exception as e:
+        print(f"[warn] day page failed {day_url}: {e}")
+
+    used_main_fallback = False
+    if not pub_urls:
         try:
-            html = get_html(page)
-            found_links = find_pub_links(html, page)
-            print(f"[debug] {date_str}: {page} -> {len(found_links)} links")
+            html = get_html(BASE_URL)
+            found_links = find_pub_links(html, BASE_URL)
+            print(f"[debug] {date_str}: fallback {BASE_URL} -> {len(found_links)} links")
             for u in found_links:
                 if u not in seen:
                     seen.add(u)
                     pub_urls.append(u)
+            used_main_fallback = True
         except Exception as e:
-            print(f"[warn] page failed {page}: {e}")
+            print(f"[warn] main page failed {BASE_URL}: {e}")
 
     last_article = None
     last_image = None
     last_error = "No schedule image found"
 
-    for u in pub_urls[:25]:
+    for u in pub_urls[:10]:
         try:
             imgs = find_schedule_images(get_html(u), u)
             if not imgs:
                 continue
-            print(f"[debug] {date_str}: {u} -> {imgs[:3]}")
-            for img in imgs[:3]:
+            print(f"[debug] {date_str}: {u} -> {imgs[:2]}")
+            for img in imgs[:2]:
                 last_article = u
                 last_image = img
                 data_url = download_data_url(img)
@@ -224,6 +238,7 @@ def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str
                         "source_image": img,
                         "article_url": u,
                         "found": True,
+                        "from_main_fallback": used_main_fallback,
                         "lessons": parsed["lessons"],
                         "updated_at": updated,
                         "source_page": u,
@@ -239,6 +254,7 @@ def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str
         "source_image": last_image,
         "article_url": last_article,
         "found": False,
+        "from_main_fallback": used_main_fallback,
         "lessons": [],
         "error": last_error,
         "updated_at": updated,
