@@ -17,7 +17,7 @@ TZ_EKAT = timezone(timedelta(hours=5))  # Екатеринбург / Серов 
 GRADE = os.getenv("SCHOOL_GRADE", "10").strip()
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.tundralabs.ru/v1").rstrip("/")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
-LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini").strip()
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.8-flash").strip()
 
 DEFAULT_HEADERS = {
     "User-Agent": (
