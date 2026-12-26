@@ -1,12 +1,12 @@
 {
   "date": "2026-12-26",
   "grade": "10",
-  "source_image": null,
-  "article_url": null,
+  "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
+  "article_url": "https://20srv.uralschool.ru/?section_id=12",
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T15:06:55.135860+05:00",
-  "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-26",
+  "updated_at": "2026-12-26T15:24:04.396918+05:00",
+  "source_page": "https://20srv.uralschool.ru/?section_id=12",
   "days": [
     {
       "date": "2026-12-25",
@@ -21,13 +21,12 @@
     {
       "date": "2026-12-26",
       "grade": "10",
-      "source_image": null,
-      "article_url": null,
+      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
+      "article_url": "https://20srv.uralschool.ru/?section_id=12",
       "found": false,
       "lessons": [],
-      "error": "400 Client Error: Bad Request for url: https://api.tundralabs.ru/v1/chat/completions",
-      "updated_at": "2026-12-26T15:06:46.391054+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-26"
+      "updated_at": "2026-12-26T15:23:56.363031+05:00",
+      "source_page": "https://20srv.uralschool.ru/?section_id=12"
     }
   ]
 }
