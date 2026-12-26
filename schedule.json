@@ -5,7 +5,7 @@
   "article_url": null,
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T17:23:50.369369+05:00",
+  "updated_at": "2026-12-26T17:29:42.983758+05:00",
   "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27",
   "days": [
     {
@@ -69,8 +69,8 @@
       ],
       "updated_at": "2026-12-26T17:14:44.456254+05:00",
       "source_page": "https://20srv.uralschool.ru/site/pub?id=1577",
-      "last_error": "LLM returned found=false",
-      "checked_at": "2026-12-26T17:21:52.324311+05:00"
+      "last_error": "HTTPSConnectionPool(host='api.tundralabs.ru', port=443): Read timed out. (read timeout=45)",
+      "checked_at": "2026-12-26T17:27:49.844604+05:00"
     },
     {
       "date": "2026-12-26",
@@ -112,15 +112,13 @@
         {
           "period": 6,
           "time": "12:10-12:50",
-          "subject": "Россия-моя",
+          "subject": "Россия-мои горизонты",
           "room": "22",
           "note": null
         }
       ],
-      "updated_at": "2026-12-26T17:15:25.446574+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/pub?id=1578",
-      "last_error": "Cached empty result",
-      "checked_at": "2026-12-26T17:23:37.537603+05:00"
+      "updated_at": "2026-12-26T17:29:09.432130+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/pub?id=1578"
     },
     {
       "date": "2026-12-27",
