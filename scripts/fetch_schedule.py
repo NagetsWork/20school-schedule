@@ -10,11 +10,11 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
-MAX_DAYS = 7
 BASE_URL = "https://20srv.uralschool.ru"
 TZ_EKAT = timezone(timedelta(hours=5))
+MAX_DAYS = 7
 
-DEFAULT_HEADERS = {
+HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -30,98 +30,71 @@ def today_str() -> str:
     return datetime.now(TZ_EKAT).strftime("%Y-%m-%d")
 
 
-def fetch_html(url: str) -> str:
-    resp = requests.get(url, headers=DEFAULT_HEADERS, timeout=25)
-    resp.raise_for_status()
-    return resp.text
+def get_html(url: str) -> str:
+    r = requests.get(url, headers=HEADERS, timeout=25)
+    r.raise_for_status()
+    return r.text
 
 
-def extract_candidate_urls(html: str, page_url: str) -> list[str]:
+def find_pub_links(html: str, page_url: str) -> list[str]:
     soup = BeautifulSoup(html, "html.parser")
-    scored: list[tuple[int, str]] = []
+    links = []
     seen = set()
 
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
-        if not href or href.startswith("#") or href.startswith("mailto:") or href.startswith("tel:"):
-            continue
-        full = urljoin(page_url, href)
-        if not full.startswith(BASE_URL) or full in seen:
-            continue
-        seen.add(full)
-
-        text = (a.get_text(" ", strip=True) or "").lower()
-        lower = full.lower()
-        score = 0
-        if "/site/pub" in lower or "pub?id=" in lower:
-            score += 40
-        if "расписан" in text or "raspis" in lower or "урок" in text:
-            score += 50
-        if "замен" in text:
-            score += 30
-        if score > 0:
-            scored.append((score, full))
-
-    scored.sort(key=lambda item: item[0], reverse=True)
-    return [u for _, u in scored[:12]]
+        if "/site/pub" in href or "pub?id=" in href:
+            full = urljoin(page_url, href)
+            if full.startswith(BASE_URL) and full not in seen:
+                seen.add(full)
+                links.append(full)
+    return links
 
 
-def extract_best_image(article_html: str, article_url: str) -> str | None:
+def find_schedule_image(article_html: str, article_url: str) -> str | None:
     soup = BeautifulSoup(article_html, "html.parser")
-    candidates: list[tuple[int, str]] = []
+    fallback = None
 
     for img in soup.find_all("img"):
         src = (img.get("src") or img.get("data-src") or "").strip()
         if not src:
             continue
         full = urljoin(article_url, src)
-        lower = full.lower()
-        if any(skip in lower for skip in ("logo", "icon", "avatar", "svg")):
+        low = full.lower()
+
+        if any(x in low for x in ("logo", "icon", "avatar", "svg", "/thumb/")):
             continue
+        if "/big/" in low:
+            return full
+        if fallback is None:
+            fallback = full
 
-        score = 0
-        if "/big/" in lower or "/upload/" in lower:
-            score += 50
-        if "schedule" in lower or "raspis" in lower:
-            score += 20
-        try:
-            w = int(img.get("width") or 0)
-            h = int(img.get("height") or 0)
-            score += min((w * h) // 10000, 100)
-        except ValueError:
-            pass
-        candidates.append((score, full))
-
-    if not candidates:
-        return None
-    candidates.sort(key=lambda item: item[0], reverse=True)
-    return candidates[0][1]
+    return fallback
 
 
-def image_to_data_url(image_url: str) -> str | None:
+def download_data_url(image_url: str) -> str | None:
     try:
-        resp = requests.get(image_url, headers=DEFAULT_HEADERS, timeout=30)
-        resp.raise_for_status()
-        ctype = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
-        if not ctype.startswith("image/"):
-            ctype = "image/jpeg"
-        b64 = base64.b64encode(resp.content).decode("ascii")
-        return f"data:{ctype};base64,{b64}"
-    except Exception as exc:
-        print(f"[warn] не удалось скачать картинку {image_url}: {exc}")
+        r = requests.get(image_url, headers=HEADERS, timeout=30)
+        r.raise_for_status()
+        mime = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+        if not mime.startswith("image/"):
+            mime = "image/jpeg"
+        b64 = base64.b64encode(r.content).decode("ascii")
+        return f"data:{mime};base64,{b64}"
+    except Exception as e:
+        print(f"[warn] image download failed: {e}")
         return None
 
 
-def call_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: str, grade: str) -> dict:
+def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: str, grade: str) -> dict:
     prompt = (
-        f"Прочитай расписание уроков на картинке для {grade} класса на дату {date_str}. "
-        "Верни ТОЛЬКО валидный JSON без markdown-блоков формата:\n"
-        '{"found": true, "lessons": [{"period": 2, "time": "8:50-9:30", '
-        '"subject": "География", "room": "48", "note": null}]}\n'
-        'Если расписания для этого класса нет, верни {"found": false, "lessons": []}.'
+        f"Прочитай расписание для {grade} класса на {date_str}. "
+        "Верни только JSON без markdown:\n"
+        '{"found": true, "lessons": [{"period": 1, "time": "8:30-9:10", "subject": "...", "room": "...", "note": null}]}\n'
+        'Если расписания нет: {"found": false, "lessons": []}.'
     )
 
-    payload = {
+    body = {
         "model": model,
         "messages": [
             {
@@ -134,140 +107,114 @@ def call_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: 
         ],
     }
 
-    resp = requests.post(
+    r = requests.post(
         f"{base_url}/chat/completions",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        json=payload,
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        json=body,
         timeout=90,
     )
-    if resp.status_code >= 400:
-        print(f"[llm error] HTTP {resp.status_code} model={model}: {resp.text[:800]}")
-        resp.raise_for_status()
+    if r.status_code >= 400:
+        print(f"[llm] HTTP {r.status_code}: {r.text[:600]}")
+        r.raise_for_status()
 
-    content = resp.json()["choices"][0]["message"]["content"].strip()
-    content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content, flags=re.IGNORECASE | re.DOTALL).strip()
-    parsed = json.loads(content)
+    text = r.json()["choices"][0]["message"]["content"].strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.I | re.S).strip()
+    data = json.loads(text)
 
-    lessons = parsed.get("lessons") if isinstance(parsed.get("lessons"), list) else []
-    normalized = []
-    for item in lessons:
-        if not isinstance(item, dict):
-            continue
-        normalized.append(
-            {
+    lessons = []
+    for item in data.get("lessons") or []:
+        if isinstance(item, dict):
+            lessons.append({
                 "period": item.get("period"),
                 "time": item.get("time"),
                 "subject": str(item.get("subject") or "").strip(),
-                "room": str(item.get("room")).strip() if item.get("room") not in (None, "") else None,
-                "note": str(item.get("note")).strip() if item.get("note") not in (None, "") else None,
-            }
-        )
+                "room": str(item["room"]).strip() if item.get("room") not in (None, "") else None,
+                "note": str(item["note"]).strip() if item.get("note") not in (None, "") else None,
+            })
 
-    return {
-        "found": bool(parsed.get("found", bool(normalized))),
-        "lessons": normalized,
-    }
+    return {"found": bool(data.get("found", bool(lessons))), "lessons": lessons}
 
 
-def parse_schedule_with_llm(image_url: str, date_str: str, grade: str, base_url: str, api_key: str, model: str) -> dict:
-    if not api_key:
-        raise RuntimeError("Не задан LLM_API_KEY")
-
-    data_url = image_to_data_url(image_url)
-    if data_url:
-        try:
-            return call_llm(base_url, api_key, model, data_url, date_str, grade)
-        except Exception as exc:
-            print(f"[warn] base64 запрос упал ({exc}), пробую прямой URL")
-
-    return call_llm(base_url, api_key, model, image_url, date_str, grade)
-
-
-def fetch_day_schedule(date_str: str, grade: str, base_url: str, api_key: str, model: str) -> dict:
+def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str) -> dict:
     day_url = f"{BASE_URL}/site/day-events?date={date_str}"
     updated = now_iso()
 
-    try:
-        candidate_urls: list[str] = []
-        seen_urls = set()
+    pub_urls = []
+    seen = set()
+    for page in (day_url, BASE_URL):
+        try:
+            for u in find_pub_links(get_html(page), page):
+                if u not in seen:
+                    seen.add(u)
+                    pub_urls.append(u)
+        except Exception as e:
+            print(f"[warn] page failed {page}: {e}")
 
-        for page in (BASE_URL, day_url):
-            try:
-                html = fetch_html(page)
-            except Exception as exc:
-                print(f"[warn] не открылась страница {page}: {exc}")
-                continue
-            for u in extract_candidate_urls(html, page):
-                if u not in seen_urls:
-                    seen_urls.add(u)
-                    candidate_urls.append(u)
-
-        chosen_article = None
-        chosen_image = None
-        for art_url in candidate_urls:
-            try:
-                art_html = fetch_html(art_url)
-            except Exception:
-                continue
-            img_url = extract_best_image(art_html, art_url)
-            if img_url:
-                chosen_article = art_url
-                chosen_image = img_url
+    article_url = None
+    image_url = None
+    for u in pub_urls:
+        try:
+            img = find_schedule_image(get_html(u), u)
+            if img:
+                article_url = u
+                image_url = img
                 break
+        except Exception:
+            continue
 
-        if not chosen_image:
-            print(f"[info] картинка не найдена для {date_str}")
-            return {
-                "date": date_str,
-                "grade": grade,
-                "source_image": None,
-                "article_url": chosen_article,
-                "found": False,
-                "lessons": [],
-                "error": "Картинка расписания не найдена",
-                "updated_at": updated,
-                "source_page": BASE_URL,
-            }
-
-        print(f"[info] {date_str}: нашёл картинку {chosen_image} ({chosen_article})")
-        llm_data = parse_schedule_with_llm(chosen_image, date_str, grade, base_url, api_key, model)
-        print(f"[info] {date_str}: found={llm_data['found']}, lessons={len(llm_data['lessons'])}")
-        return {
-            "date": date_str,
-            "grade": grade,
-            "source_image": chosen_image,
-            "article_url": chosen_article,
-            "found": llm_data["found"],
-            "lessons": llm_data["lessons"],
-            "updated_at": updated,
-            "source_page": chosen_article or BASE_URL,
-        }
-    except Exception as exc:
-        print(f"[error] {date_str}: {exc}")
+    if not image_url:
         return {
             "date": date_str,
             "grade": grade,
             "source_image": None,
-            "article_url": None,
+            "article_url": article_url,
             "found": False,
             "lessons": [],
-            "error": str(exc),
+            "error": "No schedule image found",
             "updated_at": updated,
-            "source_page": BASE_URL,
+            "source_page": day_url,
+        }
+
+    try:
+        data_url = download_data_url(image_url)
+        try:
+            parsed = ask_llm(base_url, api_key, model, data_url or image_url, date_str, grade)
+        except Exception:
+            if not data_url:
+                raise
+            parsed = ask_llm(base_url, api_key, model, image_url, date_str, grade)
+
+        return {
+            "date": date_str,
+            "grade": grade,
+            "source_image": image_url,
+            "article_url": article_url,
+            "found": parsed["found"],
+            "lessons": parsed["lessons"],
+            "updated_at": updated,
+            "source_page": article_url,
+        }
+    except Exception as e:
+        return {
+            "date": date_str,
+            "grade": grade,
+            "source_image": image_url,
+            "article_url": article_url,
+            "found": False,
+            "lessons": [],
+            "error": str(e),
+            "updated_at": updated,
+            "source_page": article_url or day_url,
         }
 
 
-def load_existing_days(path: Path) -> list[dict]:
+def load_days(path: Path) -> list[dict]:
     if not path.exists():
         return []
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return []
-
     if isinstance(raw.get("days"), list):
         return [d for d in raw["days"] if isinstance(d, dict) and d.get("date")]
     if raw.get("date"):
@@ -275,27 +222,24 @@ def load_existing_days(path: Path) -> list[dict]:
     return []
 
 
-def save_schedule(days: list[dict], grade: str, path: Path) -> None:
-    by_date: dict[str, dict] = {}
-    for entry in days:
+def save_days(old_days: list[dict], new_days: list[dict], grade: str, path: Path) -> None:
+    by_date = {d["date"]: d for d in old_days if d.get("date")}
+
+    for entry in new_days:
         d = entry.get("date")
         if not d:
             continue
         prev = by_date.get(d)
-        has_new = bool(entry.get("found") and entry.get("lessons"))
-        has_prev = bool(prev and prev.get("found") and prev.get("lessons"))
+        has_prev_lessons = bool(prev and prev.get("found") and prev.get("lessons"))
+        has_new_lessons = bool(entry.get("found") and entry.get("lessons"))
 
-        if has_prev and not has_new:
-            by_date[d] = {
-                **prev,
-                "last_error": entry.get("error"),
-                "checked_at": entry.get("updated_at"),
-            }
+        if has_prev_lessons and not has_new_lessons:
+            by_date[d] = {**prev, "last_error": entry.get("error"), "checked_at": entry.get("updated_at")}
         else:
             by_date[d] = entry
 
-    merged = [by_date[k] for k in sorted(by_date.keys())][-MAX_DAYS:]
-    latest = merged[-1] if merged else {}
+    days = [by_date[k] for k in sorted(by_date.keys())][-MAX_DAYS:]
+    latest = days[-1] if days else {}
 
     payload = {
         "date": latest.get("date"),
@@ -306,7 +250,7 @@ def save_schedule(days: list[dict], grade: str, path: Path) -> None:
         "lessons": latest.get("lessons", []),
         "updated_at": now_iso(),
         "source_page": latest.get("source_page"),
-        "days": merged,
+        "days": days,
     }
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -317,24 +261,23 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="schedule.json")
     args = parser.parse_args()
-    out_path = Path(args.out)
 
     grade = (os.getenv("TARGET_GRADE") or os.getenv("SCHOOL_GRADE") or "10").strip()
     base_url = os.getenv("LLM_BASE_URL", "https://api.tundralabs.ru/v1").rstrip("/")
     api_key = os.getenv("LLM_API_KEY", "").strip()
     model = os.getenv("LLM_MODEL", "gemini-3.8-flash").strip()
-
     target_date = os.getenv("SCHEDULE_DATE", "").strip() or today_str()
-    existing_days = load_existing_days(out_path)
 
-    dates_to_fetch = [target_date]
-    if os.getenv("FETCH_NEXT_DAY", "").strip() in ("1", "true", "yes"):
-        next_dt = datetime.strptime(target_date, "%Y-%m-%d") + timedelta(days=1)
-        dates_to_fetch.append(next_dt.strftime("%Y-%m-%d"))
+    dates = [target_date]
+    if os.getenv("FETCH_NEXT_DAY", "").strip().lower() in ("1", "true", "yes"):
+        nxt = datetime.strptime(target_date, "%Y-%m-%d") + timedelta(days=1)
+        dates.append(nxt.strftime("%Y-%m-%d"))
 
-    fetched = [fetch_day_schedule(d, grade, base_url, api_key, model) for d in dates_to_fetch]
-    save_schedule(existing_days + fetched, grade, out_path)
-    print(f"Saved {len(dates_to_fetch)} day(s) into {out_path}: {', '.join(dates_to_fetch)}")
+    out_path = Path(args.out)
+    old_days = load_days(out_path)
+    fetched = [fetch_day(d, grade, base_url, api_key, model) for d in dates]
+    save_days(old_days, fetched, grade, out_path)
+    print(f"OK: {', '.join(dates)} -> {out_path}")
 
 
 if __name__ == "__main__":
