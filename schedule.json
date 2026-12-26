@@ -1,12 +1,12 @@
 {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "grade": "10",
-  "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
-  "article_url": "https://20srv.uralschool.ru/?section_id=12",
+  "source_image": "https://test.schoolmsk.ru/referer/banner",
+  "article_url": "https://20srv.uralschool.ru/site/pub?id=776",
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T15:28:12.426009+05:00",
-  "source_page": "https://20srv.uralschool.ru/?section_id=12",
+  "updated_at": "2026-12-26T16:04:09.746197+05:00",
+  "source_page": "https://20srv.uralschool.ru/site/pub?id=776",
   "days": [
     {
       "date": "2026-12-25",
@@ -21,12 +21,22 @@
     {
       "date": "2026-12-26",
       "grade": "10",
-      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
-      "article_url": "https://20srv.uralschool.ru/?section_id=12",
+      "source_image": "https://test.schoolmsk.ru/referer/banner",
+      "article_url": "https://20srv.uralschool.ru/site/pub?id=1578",
       "found": false,
       "lessons": [],
-      "updated_at": "2026-12-26T15:28:01.722388+05:00",
-      "source_page": "https://20srv.uralschool.ru/?section_id=12"
+      "updated_at": "2026-12-26T16:03:37.154713+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/pub?id=1578"
+    },
+    {
+      "date": "2026-12-27",
+      "grade": "10",
+      "source_image": "https://test.schoolmsk.ru/referer/banner",
+      "article_url": "https://20srv.uralschool.ru/site/pub?id=776",
+      "found": false,
+      "lessons": [],
+      "updated_at": "2026-12-26T16:03:59.058072+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/pub?id=776"
     }
   ]
 }
