@@ -5,7 +5,7 @@
   "article_url": null,
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T16:49:32.410523+05:00",
+  "updated_at": "2026-12-26T16:58:38.851428+05:00",
   "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27",
   "days": [
     {
@@ -18,55 +18,55 @@
       "lessons": [
         {
           "period": 1,
-          "time": "8:00-8:40",
-          "subject": "Рус яз",
+          "time": null,
+          "subject": "Рус. яз",
           "room": "22",
           "note": null
         },
         {
           "period": 2,
-          "time": "8:50-9:30",
+          "time": null,
           "subject": "Вер. и стат.",
           "room": "30",
           "note": null
         },
         {
           "period": 3,
-          "time": "9:40-10:20",
-          "subject": "Геометр",
+          "time": null,
+          "subject": "Геометрия",
           "room": "31",
           "note": null
         },
         {
           "period": 4,
-          "time": "10:30-11:10",
+          "time": null,
           "subject": "Химия",
           "room": "31",
           "note": null
         },
         {
           "period": 5,
-          "time": "11:20-12:00",
+          "time": null,
           "subject": "Химия",
           "room": "48",
           "note": null
         },
         {
           "period": 6,
-          "time": "12:10-12:50",
-          "subject": "Литер",
+          "time": null,
+          "subject": "Литер.",
           "room": "22",
           "note": null
         },
         {
           "period": 7,
-          "time": "13:00-13:40",
+          "time": null,
           "subject": "Англ(д)",
-          "room": "Фр.37",
+          "room": "гр.37",
           "note": null
         }
       ],
-      "updated_at": "2026-12-26T16:48:21.716866+05:00",
+      "updated_at": "2026-12-26T16:55:58.118292+05:00",
       "source_page": "https://20srv.uralschool.ru/site/pub?id=1577"
     },
     {
@@ -94,7 +94,7 @@
         {
           "period": 4,
           "time": "10:30-11:10",
-          "subject": "Русский язык",
+          "subject": "Физика",
           "room": "22",
           "note": null
         },
@@ -108,12 +108,12 @@
         {
           "period": 6,
           "time": "12:00-12:50",
-          "subject": "Россия-мои горизонты",
+          "subject": "Россия-моя гордость",
           "room": "22",
           "note": null
         }
       ],
-      "updated_at": "2026-12-26T16:48:57.939332+05:00",
+      "updated_at": "2026-12-26T16:57:41.741849+05:00",
       "source_page": "https://20srv.uralschool.ru/site/pub?id=1578"
     },
     {
