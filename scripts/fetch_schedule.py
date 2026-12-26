@@ -93,20 +93,17 @@ def find_schedule_images(article_html: str, article_url: str) -> list[str]:
             seen.add(full)
             found.append(full)
 
-    # Сначала ссылки на полноразмерные картинки
     for a in soup.find_all("a", href=True):
         href = a["href"].strip().lower()
         if "/upload/" in href or href.endswith(IMAGE_EXTS):
             add_candidate(a["href"])
 
-    # Затем теги img
     for img in soup.find_all("img"):
         for attr in ("data-original", "data-src", "src"):
             val = img.get(attr)
             if val:
                 add_candidate(val)
 
-    # Предпочитаем /big/, но не отбрасываем остальные
     found.sort(key=lambda u: (0 if "/big/" in u.lower() else (2 if "/thumb/" in u.lower() else 1)))
     return found
 
@@ -127,14 +124,20 @@ def download_data_url(image_url: str) -> str | None:
 
 def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: str, grade: str) -> dict:
     prompt = (
-        f"Прочитай расписание для {grade} класса на {date_str}. "
-        "Верни только JSON без markdown:\n"
-        '{"found": true, "lessons": [{"period": 1, "time": "8:30-9:10", "subject": "...", "room": "...", "note": null}]}\n'
+        f"На картинке школьная таблица расписания. Найди строго столбец '{grade}а' "
+        f"(если его нет — '{grade}'). Пройди по строкам сверху вниз для даты {date_str} "
+        "и НЕ смешивай соседние строки и столбцы. "
+        "Если в ячейке написано 'Вер. и стат. 30', то subject='Вер. и стат.', room='30' "
+        "(не переноси 'стат.' в кабинет следующего урока). "
+        "Если в ячейке два урока через перенос (например Англ(д) и Матем), выведи оба отдельными элементами. "
+        "Верни ТОЛЬКО валидный JSON без markdown:\n"
+        '{"found": true, "lessons": [{"period": 1, "time": "8:00-8:40", "subject": "...", "room": "...", "note": null}]}\n'
         'Если расписания нет: {"found": false, "lessons": []}.'
     )
 
     body = {
         "model": model,
+        "temperature": 0,
         "messages": [
             {
                 "role": "user",
@@ -171,6 +174,7 @@ def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: s
                 "note": str(item["note"]).strip() if item.get("note") not in (None, "") else None,
             })
 
+    print(f"[llm] ok {date_str}: found={len(lessons)}")
     return {"found": bool(data.get("found", bool(lessons))), "lessons": lessons}
 
 
