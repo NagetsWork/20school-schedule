@@ -1,12 +1,12 @@
 {
-  "date": "2026-12-27",
+  "date": "2026-12-29",
   "grade": "10",
-  "source_image": null,
-  "article_url": null,
+  "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
+  "article_url": "https://20srv.uralschool.ru/?section_id=12",
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T17:29:42.983758+05:00",
-  "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27",
+  "updated_at": "2026-12-26T21:03:09.554810+05:00",
+  "source_page": "https://20srv.uralschool.ru/?section_id=12",
   "days": [
     {
       "date": "2026-12-25",
@@ -130,6 +130,30 @@
       "error": "No schedule image found",
       "updated_at": "2026-12-26T16:08:13.197776+05:00",
       "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27"
+    },
+    {
+      "date": "2026-12-28",
+      "grade": "10",
+      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
+      "article_url": "https://20srv.uralschool.ru/?section_id=12",
+      "found": false,
+      "from_main_fallback": false,
+      "lessons": [],
+      "error": "LLM returned found=false",
+      "updated_at": "2026-12-26T21:02:18.711966+05:00",
+      "source_page": "https://20srv.uralschool.ru/?section_id=12"
+    },
+    {
+      "date": "2026-12-29",
+      "grade": "10",
+      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
+      "article_url": "https://20srv.uralschool.ru/?section_id=12",
+      "found": false,
+      "from_main_fallback": false,
+      "lessons": [],
+      "error": "Cached empty result",
+      "updated_at": "2026-12-26T21:03:07.516832+05:00",
+      "source_page": "https://20srv.uralschool.ru/?section_id=12"
     }
   ]
 }
