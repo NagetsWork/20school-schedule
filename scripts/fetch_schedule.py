@@ -4,6 +4,7 @@ import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -37,6 +38,17 @@ BLOCKED_PARTS = (
 )
 
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp")
+
+# Примерные доли ширины таблицы 5а..11б (подлежат проверке по debug_crop_<date>.jpg)
+COLUMN_RANGES = {
+    "5": (0.065, 0.305),
+    "6": (0.305, 0.555),
+    "7": (0.140, 0.520),
+    "8": (0.520, 0.995),
+    "9": (0.640, 0.855),
+    "10": (0.815, 0.955),
+    "11": (0.865, 0.998),
+}
 
 
 def now_iso() -> str:
@@ -108,65 +120,75 @@ def find_schedule_images(article_html: str, article_url: str) -> list[str]:
     return found
 
 
-def download_data_url(image_url: str) -> str | None:
+def download_image_bytes(image_url: str) -> tuple[bytes | None, str]:
     try:
         r = requests.get(image_url, headers=HEADERS, timeout=20)
         r.raise_for_status()
         mime = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
         if not mime.startswith("image/"):
             mime = "image/jpeg"
-        b64 = base64.b64encode(r.content).decode("ascii")
-        return f"data:{mime};base64,{b64}"
+        return r.content, mime
     except Exception as e:
         print(f"[warn] image download failed ({image_url}): {e}")
-        return None
+        return None, "image/jpeg"
 
 
-def crop_column_if_possible(image_bytes: bytes, grade: str) -> bytes:
-    """Попытка вырезать нужный столбец (например 10а) с помощью PIL, если таблица широкая."""
+def build_composite_crop(image_bytes: bytes, grade: str, date_str: str) -> tuple[bytes, str]:
+    """Склеивает колонку звонков слева и нужный столбец класса для точного чтения времени и уроков."""
     try:
-        from io import BytesIO
-        from PIL import Image
+        from PIL import Image, ImageDraw
 
         img = Image.open(BytesIO(image_bytes)).convert("RGB")
         w, h = img.size
         if w < 900 or h < 400:
-            return image_bytes
+            return image_bytes, "image/jpeg"
 
-        # Примерные доли по сетке 20srv.uralschool.ru (5a..11б)
-        column_ranges = {
-            "5": (0.06, 0.31),
-            "6": (0.31, 0.56),
-            "7": (0.14, 0.52),
-            "8": (0.52, 0.99),
-            "9": (0.64, 0.85),
-            "10": (0.78, 0.94),
-            "11": (0.83, 0.995),
-        }
         g = re.sub(r"[^0-9]", "", grade) or "10"
-        x0_frac, x1_frac = column_ranges.get(g, (0.78, 0.94))
+        default_x0, default_x1 = COLUMN_RANGES.get(g, (0.815, 0.955))
 
-        left = max(0, int(w * x0_frac))
-        right = min(w, int(w * x1_frac))
+        env_x0 = os.getenv("CROP_X0", "").strip()
+        env_x1 = os.getenv("CROP_X1", "").strip()
+        x0_frac = float(env_x0) if env_x0 else default_x0
+        x1_frac = float(env_x1) if env_x1 else default_x1
 
-        # Берём верхнюю сетку + полосу заголовков/звонков, сохраняя читаемость
-        crop_top = img.crop((left, 0, right, h))
-        out = BytesIO()
-        crop_top.save(out, format="JPEG", quality=92)
-        return out.getvalue()
-    except Exception:
-        return image_bytes
+        bells_right = max(1, int(w * 0.075))
+        col_left = max(0, min(w - 1, int(w * x0_frac)))
+        col_right = max(col_left + 1, min(w, int(w * x1_frac)))
+
+        bells_crop = img.crop((0, 0, bells_right, h))
+        col_crop = img.crop((col_left, 0, col_right, h))
+
+        gap = 8
+        canvas = Image.new("RGB", (bells_crop.width + gap + col_crop.width, h), (30, 30, 30))
+        canvas.paste(bells_crop, (0, 0))
+        draw = ImageDraw.Draw(canvas)
+        draw.rectangle([bells_crop.width, 0, bells_crop.width + gap - 1, h], fill=(220, 60, 60))
+        canvas.paste(col_crop, (bells_crop.width + gap, 0))
+
+        buf = BytesIO()
+        canvas.save(buf, format="JPEG", quality=94)
+        cropped_bytes = buf.getvalue()
+
+        if os.getenv("DEBUG_CROP", "").strip().lower() in ("1", "true", "yes"):
+            debug_path = Path(f"debug_crop_{date_str}_{g}.jpg")
+            debug_path.write_bytes(cropped_bytes)
+            print(f"[debug] saved {debug_path} (orig={w}x{h}, crop={canvas.size})")
+
+        return cropped_bytes, "image/jpeg"
+    except Exception as e:
+        print(f"[warn] crop failed, using original: {e}")
+        return image_bytes, "image/jpeg"
 
 
 def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: str, grade: str) -> dict:
     prompt = (
-        f"На картинке школьная таблица расписания (может быть вырезан столбец класса). "
-        f"Найди строго класс '{grade}а' (если его нет — '{grade}'). "
-        f"Пройди по строкам сверху вниз для даты {date_str} и НЕ смешивай соседние строки и столбцы. "
-        "Если в ячейке написано 'Вер. и стат. 30', то subject='Вер. и стат.', room='30' "
-        "(не переноси 'стат.' в кабинет следующего урока). "
+        f"На картинке склеены два фрагмента школьного расписания для {date_str}: "
+        "слева — колонка времени звонков (номера/интервалы), справа через красную полосу — "
+        f"вырезанный столбец класса '{grade}а' (или '{grade}'). "
+        "Сопоставь каждую строку класса со строкой времени звонков по вертикали. "
+        "НЕ выдумывай время: если интервал не виден, ставь null. "
+        "НЕ смешивай соседние ячейки. Если в ячейке 'Вер. и стат. 30', то subject='Вер. и стат.', room='30'. "
         "Если в ячейке два урока через перенос (например Англ(д) и Матем), выведи оба отдельными элементами. "
-        "Не выдумывай время уроков, если его нет — ставь null. "
         "Верни ТОЛЬКО валидный JSON без markdown:\n"
         '{"found": true, "lessons": [{"period": 1, "time": "8:00-8:40", "subject": "...", "room": "...", "note": null}]}\n'
         'Если расписания нет: {"found": false, "lessons": []}.'
@@ -260,23 +282,20 @@ def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str
             for img in imgs[:2]:
                 last_article = u
                 last_image = img
-                data_url = download_data_url(img)
-                if data_url and data_url.startswith("data:"):
-                    try:
-                        header, b64_part = data_url.split(",", 1)
-                        raw_bytes = base64.b64decode(b64_part)
-                        cropped = crop_column_if_possible(raw_bytes, grade)
-                        if cropped != raw_bytes:
-                            data_url = "data:image/jpeg;base64," + base64.b64encode(cropped).decode("ascii")
-                    except Exception:
-                        pass
+                raw_bytes, mime = download_image_bytes(img)
+                data_url = None
+                if raw_bytes:
+                    cropped_bytes, crop_mime = build_composite_crop(raw_bytes, grade, date_str)
+                    b64 = base64.b64encode(cropped_bytes).decode("ascii")
+                    data_url = f"data:{crop_mime};base64,{b64}"
 
                 try:
                     parsed = ask_llm(base_url, api_key, model, data_url or img, date_str, grade)
                 except Exception:
-                    if not data_url:
+                    if not raw_bytes:
                         raise
-                    parsed = ask_llm(base_url, api_key, model, img, date_str, grade)
+                    fallback_url = f"data:{mime};base64," + base64.b64encode(raw_bytes).decode("ascii")
+                    parsed = ask_llm(base_url, api_key, model, fallback_url, date_str, grade)
 
                 if parsed["found"] and parsed["lessons"]:
                     return {
