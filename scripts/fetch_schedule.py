@@ -197,6 +197,26 @@ def save_cache(cache_path: Path, cache: dict) -> None:
     cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def normalize_lessons(lessons: list[dict], grade: str) -> list[dict]:
+    g = re.sub(r"[^0-9]", "", grade or "")
+    out = []
+    for item in lessons:
+        subj = (item.get("subject") or "").strip()
+        room = str(item["room"]).strip() if item.get("room") not in (None, "") else None
+        low = subj.lower()
+
+        if "англ" in low and ("(д)" in low or "дистант" in low):
+            out.append({**item, "subject": "Английский", "room": "дистант", "note": "д"})
+            continue
+
+        if low in ("фр", "фр.", "франц", "французский"):
+            out.append({**item, "subject": "Французский", "room": room or ("37" if g == "10" else None)})
+            continue
+
+        out.append(item)
+    return out
+
+
 def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: str, grade: str) -> dict:
     prompt = (
         f"На картинке склеены два фрагмента школьного расписания для {date_str}: "
@@ -205,7 +225,7 @@ def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: s
         "Сопоставь каждую строку класса со строкой времени звонков по вертикали. "
         "НЕ выдумывай время: если интервал не виден, ставь null. "
         "НЕ смешивай соседние ячейки. Если в ячейке 'Вер. и стат. 30', то subject='Вер. и стат.', room='30'. "
-        "Если в ячейке два урока через перенос (например Англ(д) и Матем), выведи оба отдельными элементами. "
+        "Если в ячейке два урока через перенос (например Англ(д) и Фр.37), выведи оба отдельными элементами. "
         "Верни ТОЛЬКО валидный JSON без markdown:\n"
         '{"found": true, "lessons": [{"period": 1, "time": "8:00-8:40", "subject": "...", "room": "...", "note": null}]}\n'
         'Если расписания нет: {"found": false, "lessons": []}.'
@@ -250,6 +270,7 @@ def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: s
                 "note": str(item["note"]).strip() if item.get("note") not in (None, "") else None,
             })
 
+    lessons = normalize_lessons(lessons, grade)
     print(f"[llm] ok {date_str}: found={len(lessons)}")
     return {"found": bool(data.get("found", bool(lessons))), "lessons": lessons}
 
@@ -315,12 +336,12 @@ def fetch_day(
 
             cropped_bytes, crop_mime = build_composite_crop(raw_bytes, grade, date_str)
             sha = hashlib.sha256(cropped_bytes).hexdigest()
-            cache_key = f"{sha}:{grade}"
+            cache_key = f"{sha}:{grade}:v2"
 
             if cache_key in cache:
                 cached = cache[cache_key]
-                print(f"[cache] hit {date_str} ({cache_key[:12]}) -> {len(cached.get('lessons') or [])} lessons")
-                lessons = cached.get("lessons") or []
+                lessons = normalize_lessons(cached.get("lessons") or [], grade)
+                print(f"[cache] hit {date_str} ({cache_key[:12]}) -> {len(lessons)} lessons")
                 if lessons:
                     return {
                         "date": date_str,
