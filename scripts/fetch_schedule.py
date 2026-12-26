@@ -21,6 +21,20 @@ HEADERS = {
     )
 }
 
+BLOCKED_IMG_PARTS = (
+    "logo",
+    "icon",
+    "avatar",
+    "svg",
+    "/thumb/",
+    "referer",
+    "banner",
+    "schoolmsk.ru",
+    "counter",
+    "yandex",
+    "metrika",
+)
+
 
 def now_iso() -> str:
     return datetime.now(TZ_EKAT).isoformat()
@@ -53,7 +67,6 @@ def find_pub_links(html: str, page_url: str) -> list[str]:
 
 def find_schedule_image(article_html: str, article_url: str) -> str | None:
     soup = BeautifulSoup(article_html, "html.parser")
-    fallback = None
 
     for img in soup.find_all("img"):
         src = (img.get("src") or img.get("data-src") or "").strip()
@@ -62,14 +75,14 @@ def find_schedule_image(article_html: str, article_url: str) -> str | None:
         full = urljoin(article_url, src)
         low = full.lower()
 
-        if any(x in low for x in ("logo", "icon", "avatar", "svg", "/thumb/")):
+        if any(bad in low for bad in BLOCKED_IMG_PARTS):
+            continue
+        if "20srv.uralschool.ru" not in low and "/upload/" not in low:
             continue
         if "/big/" in low:
             return full
-        if fallback is None:
-            fallback = full
 
-    return fallback
+    return None
 
 
 def download_data_url(image_url: str) -> str | None:
@@ -150,62 +163,53 @@ def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str
         except Exception as e:
             print(f"[warn] page failed {page}: {e}")
 
-    article_url = None
-    image_url = None
-    for u in pub_urls:
+    last_article = None
+    last_image = None
+    last_error = "No schedule image found"
+
+    for u in pub_urls[:10]:
         try:
             img = find_schedule_image(get_html(u), u)
-            if img:
-                article_url = u
-                image_url = img
-                break
-        except Exception:
+            if not img:
+                continue
+            last_article = u
+            last_image = img
+
+            data_url = download_data_url(img)
+            try:
+                parsed = ask_llm(base_url, api_key, model, data_url or img, date_str, grade)
+            except Exception:
+                if not data_url:
+                    raise
+                parsed = ask_llm(base_url, api_key, model, img, date_str, grade)
+
+            if parsed["found"] and parsed["lessons"]:
+                return {
+                    "date": date_str,
+                    "grade": grade,
+                    "source_image": img,
+                    "article_url": u,
+                    "found": True,
+                    "lessons": parsed["lessons"],
+                    "updated_at": updated,
+                    "source_page": u,
+                }
+            last_error = "LLM returned found=false"
+        except Exception as e:
+            last_error = str(e)
             continue
 
-    if not image_url:
-        return {
-            "date": date_str,
-            "grade": grade,
-            "source_image": None,
-            "article_url": article_url,
-            "found": False,
-            "lessons": [],
-            "error": "No schedule image found",
-            "updated_at": updated,
-            "source_page": day_url,
-        }
-
-    try:
-        data_url = download_data_url(image_url)
-        try:
-            parsed = ask_llm(base_url, api_key, model, data_url or image_url, date_str, grade)
-        except Exception:
-            if not data_url:
-                raise
-            parsed = ask_llm(base_url, api_key, model, image_url, date_str, grade)
-
-        return {
-            "date": date_str,
-            "grade": grade,
-            "source_image": image_url,
-            "article_url": article_url,
-            "found": parsed["found"],
-            "lessons": parsed["lessons"],
-            "updated_at": updated,
-            "source_page": article_url,
-        }
-    except Exception as e:
-        return {
-            "date": date_str,
-            "grade": grade,
-            "source_image": image_url,
-            "article_url": article_url,
-            "found": False,
-            "lessons": [],
-            "error": str(e),
-            "updated_at": updated,
-            "source_page": article_url or day_url,
-        }
+    return {
+        "date": date_str,
+        "grade": grade,
+        "source_image": last_image,
+        "article_url": last_article,
+        "found": False,
+        "lessons": [],
+        "error": last_error,
+        "updated_at": updated,
+        "source_page": last_article or day_url,
+    }
 
 
 def load_days(path: Path) -> list[dict]:
