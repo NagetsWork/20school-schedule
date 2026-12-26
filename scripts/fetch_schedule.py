@@ -15,6 +15,7 @@ from bs4 import BeautifulSoup
 BASE_URL = "https://20srv.uralschool.ru"
 TZ_EKAT = timezone(timedelta(hours=5))
 MAX_DAYS = 7
+CACHE_VERSION = "v3"
 
 HEADERS = {
     "User-Agent": (
@@ -197,24 +198,108 @@ def save_cache(cache_path: Path, cache: dict) -> None:
     cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _is_french_item(item: dict) -> bool:
+    subj = (item.get("subject") or "").strip().lower()
+    room = str(item.get("room") or "").strip().lower()
+    return (
+        subj in ("фр", "фр.", "франц", "французский", "французский язык")
+        or subj.startswith("фр")
+        or room in ("37", "фр.37", "фр 37", "гр.37")
+    )
+
+
+def _is_english_dist_item(item: dict) -> bool:
+    subj = (item.get("subject") or "").strip().lower()
+    note = str(item.get("note") or "").strip().lower()
+    room = str(item.get("room") or "").strip().lower()
+    return "англ" in subj and ("(д)" in subj or "дистант" in subj or note == "д" or "дистант" in room)
+
+
 def normalize_lessons(lessons: list[dict], grade: str) -> list[dict]:
     g = re.sub(r"[^0-9]", "", grade or "")
-    out = []
+    out: list[dict] = []
+
     for item in lessons:
         subj = (item.get("subject") or "").strip()
         room = str(item["room"]).strip() if item.get("room") not in (None, "") else None
+        note = str(item["note"]).strip() if item.get("note") not in (None, "") else None
         low = subj.lower()
 
-        if "англ" in low and ("(д)" in low or "дистант" in low):
-            out.append({**item, "subject": "Английский", "room": "дистант", "note": "д"})
+        if _is_english_dist_item(item):
+            out.append({
+                "period": item.get("period"),
+                "time": item.get("time"),
+                "subject": "Английский",
+                "room": "дистант",
+                "note": "д",
+            })
             continue
 
-        if low in ("фр", "фр.", "франц", "французский"):
-            out.append({**item, "subject": "Французский", "room": room or ("37" if g == "10" else None)})
+        if _is_french_item(item):
+            out.append({
+                "period": item.get("period"),
+                "time": item.get("time"),
+                "subject": "Французский",
+                "room": room or ("37" if g == "10" else None),
+                "note": note,
+            })
             continue
 
-        out.append(item)
-    return out
+        # Если модель склеила два предмета в одной строке (например "Англ(д) / Фр.37")
+        if ("англ" in low and ("фр" in low or "франц" in low)) or ("/" in subj and "фр" in low):
+            out.append({
+                "period": item.get("period"),
+                "time": item.get("time"),
+                "subject": "Английский",
+                "room": "дистант",
+                "note": "д",
+            })
+            out.append({
+                "period": item.get("period"),
+                "time": item.get("time"),
+                "subject": "Французский",
+                "room": "37" if g == "10" else room,
+                "note": note,
+            })
+            continue
+
+        out.append({
+            "period": item.get("period"),
+            "time": item.get("time"),
+            "subject": subj,
+            "room": room,
+            "note": note,
+        })
+
+    # Для 10 класса: если в конце есть Французский (обычно 6/7 урок), но нет Английского (дистант) — добавляем пару
+    if g == "10" and out:
+        has_eng_dist = any(_is_english_dist_item(x) for x in out)
+        last_idx = max(i for i, x in enumerate(out) if _is_french_item(x)) if any(_is_french_item(x) for x in out) else -1
+        if last_idx != -1 and not has_eng_dist:
+            fr = out[last_idx]
+            eng_entry = {
+                "period": fr.get("period"),
+                "time": fr.get("time"),
+                "subject": "Английский",
+                "room": "дистант",
+                "note": "д",
+            }
+            out.insert(last_idx, eng_entry)
+
+    # Убираем точные дубликаты соседних уроков с одинаковым предметом и кабинетом
+    deduped: list[dict] = []
+    for item in out:
+        if deduped:
+            prev = deduped[-1]
+            if (
+                prev.get("period") == item.get("period")
+                and (prev.get("subject") or "").lower() == (item.get("subject") or "").lower()
+                and (prev.get("room") or "") == (item.get("room") or "")
+            ):
+                continue
+        deduped.append(item)
+
+    return deduped
 
 
 def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: str, grade: str) -> dict:
@@ -224,8 +309,9 @@ def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: s
         f"вырезанный столбец класса '{grade}а' (или '{grade}'). "
         "Сопоставь каждую строку класса со строкой времени звонков по вертикали. "
         "НЕ выдумывай время: если интервал не виден, ставь null. "
-        "НЕ смешивай соседние ячейки. Если в ячейке 'Вер. и стат. 30', то subject='Вер. и стат.', room='30'. "
-        "Если в ячейке два урока через перенос (например Англ(д) и Фр.37), выведи оба отдельными элементами. "
+        "НЕ смешивай соседние ячейки и НЕ дублируй один урок с разными кабинетами, если в ячейке один кабинет. "
+        "Если в ячейке 'Вер. и стат. 30', то subject='Вер. и стат.', room='30'. "
+        "Если в ячейке два урока через перенос (например Англ(д) и Фр.37), выведи оба отдельными элементами с тем же period и time. "
         "Верни ТОЛЬКО валидный JSON без markdown:\n"
         '{"found": true, "lessons": [{"period": 1, "time": "8:00-8:40", "subject": "...", "room": "...", "note": null}]}\n'
         'Если расписания нет: {"found": false, "lessons": []}.'
@@ -282,6 +368,7 @@ def fetch_day(
     api_key: str,
     model: str,
     cache: dict,
+    force_refresh: bool = False,
 ) -> dict:
     day_url = f"{BASE_URL}/site/day-events?date={date_str}"
     updated = now_iso()
@@ -336,9 +423,9 @@ def fetch_day(
 
             cropped_bytes, crop_mime = build_composite_crop(raw_bytes, grade, date_str)
             sha = hashlib.sha256(cropped_bytes).hexdigest()
-            cache_key = f"{sha}:{grade}:v2"
+            cache_key = f"{sha}:{grade}:{CACHE_VERSION}"
 
-            if cache_key in cache:
+            if not force_refresh and cache_key in cache:
                 cached = cache[cache_key]
                 lessons = normalize_lessons(cached.get("lessons") or [], grade)
                 print(f"[cache] hit {date_str} ({cache_key[:12]}) -> {len(lessons)} lessons")
@@ -464,6 +551,7 @@ def main() -> None:
     api_key = os.getenv("LLM_API_KEY", "").strip()
     model = os.getenv("LLM_MODEL", "gemini-3.8-flash").strip()
     target_date = os.getenv("SCHEDULE_DATE", "").strip() or today_str()
+    force_refresh = os.getenv("FORCE_REFRESH", "").strip().lower() in ("1", "true", "yes")
 
     dates = [target_date]
     if os.getenv("FETCH_NEXT_DAY", "").strip().lower() in ("1", "true", "yes"):
@@ -476,7 +564,7 @@ def main() -> None:
     old_days = load_days(out_path)
     cache = load_cache(cache_path)
 
-    fetched = [fetch_day(d, grade, base_url, api_key, model, cache) for d in dates]
+    fetched = [fetch_day(d, grade, base_url, api_key, model, cache, force_refresh=force_refresh) for d in dates]
 
     save_days(old_days, fetched, grade, out_path)
     save_cache(cache_path, cache)
