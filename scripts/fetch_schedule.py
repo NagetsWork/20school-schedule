@@ -41,19 +41,34 @@ def fetch_html(url: str) -> str:
     return resp.text
 
 
-def extract_article_urls(day_html: str, day_url: str) -> list[str]:
-    soup = BeautifulSoup(day_html, "html.parser")
-    urls: list[str] = []
+def extract_candidate_urls(html: str, page_url: str) -> list[str]:
+    soup = BeautifulSoup(html, "html.parser")
+    scored: list[tuple[int, str]] = []
     seen = set()
 
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
-        if "/site/pub" in href or "pub?id=" in href:
-            full = urljoin(day_url, href)
-            if full not in seen:
-                seen.add(full)
-                urls.append(full)
-    return urls
+        if not href or href.startswith("#") or href.startswith("mailto:") or href.startswith("tel:"):
+            continue
+        full = urljoin(page_url, href)
+        if not full.startswith(BASE_URL) or full in seen:
+            continue
+        seen.add(full)
+
+        text = (a.get_text(" ", strip=True) or "").lower()
+        lower = full.lower()
+        score = 0
+        if "/site/pub" in lower or "pub?id=" in lower:
+            score += 40
+        if "расписан" in text or "raspis" in lower or "урок" in text:
+            score += 50
+        if "замен" in text:
+            score += 30
+        if score > 0:
+            scored.append((score, full))
+
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return [u for _, u in scored[:12]]
 
 
 def extract_best_image(article_html: str, article_url: str) -> str | None:
@@ -97,7 +112,7 @@ def parse_schedule_with_llm(image_url: str, date_str: str, grade: str) -> dict:
         "Верни ТОЛЬКО валидный JSON без markdown-блоков формата:\n"
         '{"found": true, "lessons": [{"period": 2, "time": "8:50-9:30", '
         '"subject": "География", "room": "48", "note": null}]}\n'
-        "Если расписания для этого класса нет, верни {\"found\": false, \"lessons\": []}."
+        'Если расписания для этого класса нет, верни {"found": false, "lessons": []}.'
     )
 
     payload = {
@@ -126,7 +141,6 @@ def parse_schedule_with_llm(image_url: str, date_str: str, grade: str) -> dict:
     resp.raise_for_status()
     content = resp.json()["choices"][0]["message"]["content"].strip()
 
-    # Убираем ```json ... ``` если модель всё же обернула ответ
     content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content, flags=re.IGNORECASE | re.DOTALL).strip()
     parsed = json.loads(content)
 
@@ -153,118 +167,4 @@ def parse_schedule_with_llm(image_url: str, date_str: str, grade: str) -> dict:
 
 def fetch_day_schedule(date_str: str, grade: str) -> dict:
     day_url = f"{BASE_URL}/site/day-events?date={date_str}"
-    updated = now_iso()
-
-    try:
-        day_html = fetch_html(day_url)
-        article_urls = extract_article_urls(day_html, day_url)
-
-        chosen_article = None
-        chosen_image = None
-        for art_url in article_urls:
-            art_html = fetch_html(art_url)
-            img_url = extract_best_image(art_html, art_url)
-            if img_url:
-                chosen_article = art_url
-                chosen_image = img_url
-                break
-
-        if not chosen_image:
-            return {
-                "date": date_str,
-                "grade": grade,
-                "source_image": None,
-                "article_url": chosen_article,
-                "found": False,
-                "lessons": [],
-                "updated_at": updated,
-                "source_page": day_url,
-            }
-
-        llm_data = parse_schedule_with_llm(chosen_image, date_str, grade)
-        return {
-            "date": date_str,
-            "grade": grade,
-            "source_image": chosen_image,
-            "article_url": chosen_article,
-            "found": llm_data["found"],
-            "lessons": llm_data["lessons"],
-            "updated_at": updated,
-            "source_page": day_url,
-        }
-    except Exception as exc:
-        return {
-            "date": date_str,
-            "grade": grade,
-            "source_image": None,
-            "article_url": None,
-            "found": False,
-            "lessons": [],
-            "error": str(exc),
-            "updated_at": updated,
-            "source_page": day_url,
-        }
-
-
-def load_existing_days(path: Path) -> list[dict]:
-    if not path.exists():
-        return []
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return []
-
-    if isinstance(raw.get("days"), list):
-        return [d for d in raw["days"] if isinstance(d, dict) and d.get("date")]
-    if raw.get("date"):
-        # Миграция со старого однодневного формата
-        return [raw]
-    return []
-
-
-def save_schedule(days: list[dict], grade: str, path: Path = OUT_PATH) -> None:
-    by_date: dict[str, dict] = {}
-    for entry in days:
-        d = entry.get("date")
-        if d:
-            by_date[d] = entry
-
-    merged = [by_date[k] for k in sorted(by_date.keys())]
-    merged = merged[-MAX_DAYS:]
-
-    latest = merged[-1] if merged else {}
-    payload = {
-        "date": latest.get("date"),
-        "grade": grade,
-        "source_image": latest.get("source_image"),
-        "article_url": latest.get("article_url"),
-        "found": latest.get("found", False),
-        "lessons": latest.get("lessons", []),
-        "updated_at": now_iso(),
-        "source_page": latest.get("source_page"),
-        "days": merged,
-    }
-
-    path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-
-
-def main() -> None:
-    target_date = os.getenv("SCHEDULE_DATE", "").strip() or today_str()
-    existing_days = load_existing_days(OUT_PATH)
-
-    # Собираем расписание за целевую дату (и при желании за следующий день, если задан FETCH_NEXT_DAY=1)
-    dates_to_fetch = [target_date]
-    if os.getenv("FETCH_NEXT_DAY", "").strip() in ("1", "true", "yes"):
-        next_dt = datetime.strptime(target_date, "%Y-%m-%d") + timedelta(days=1)
-        dates_to_fetch.append(next_dt.strftime("%Y-%m-%d"))
-
-    fetched = [fetch_day_schedule(d, GRADE) for d in dates_to_fetch]
-    save_schedule(existing_days + fetched, GRADE, OUT_PATH)
-    print(f"Saved {len(dates_to_fetch)} day(s) into {OUT_PATH}: {', '.join(dates_to_fetch)}")
-
-
-if __name__ == "__main__":
-    main()
+    updated = now_iso
