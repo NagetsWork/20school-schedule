@@ -358,7 +358,15 @@ def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: s
     return {"found": bool(data.get("found", bool(lessons))), "lessons": lessons}
 
 
-def fetch_day( date_str: str, grade: str, base_url: str, api_key: str, model: str, cache: dict, force_refresh: bool = False, ) -> dict:
+def fetch_day(
+    date_str: str,
+    grade: str,
+    base_url: str,
+    api_key: str,
+    model: str,
+    cache: dict,
+    force_refresh: bool = False,
+) -> dict:
     day_url = f"{BASE_URL}/site/day-events?date={date_str}"
     updated = now_iso()
 
@@ -501,13 +509,12 @@ def weekday_ru(date_str: str) -> str:
 
 
 def build_seven_day_window(anchor_date_str: str, grade: str, existing_by_date: dict[str, dict]) -> list[dict]:
-    """Формирует ровное окно из 7 дней (anchor - 3 .. anchor + 3), добивая пустые дни при необходимости."""
+    """Формирует ровное окно из 7 дней вперёд (anchor .. anchor + 6), добивая пустые дни при необходимости."""
     anchor = datetime.strptime(anchor_date_str, "%Y-%m-%d")
-    start = anchor - timedelta(days=3)
     window: list[dict] = []
 
     for offset in range(MAX_DAYS):
-        d_str = (start + timedelta(days=offset)).strftime("%Y-%m-%d")
+        d_str = (anchor + timedelta(days=offset)).strftime("%Y-%m-%d")
         entry = existing_by_date.get(d_str)
         if entry:
             window.append({**entry, "weekday": entry.get("weekday") or weekday_ru(d_str)})
@@ -528,7 +535,13 @@ def build_seven_day_window(anchor_date_str: str, grade: str, existing_by_date: d
     return window
 
 
-def save_days( old_days: list[dict], new_days: list[dict], grade: str, path: Path, anchor_date: str, ) -> None:
+def save_days(
+    old_days: list[dict],
+    new_days: list[dict],
+    grade: str,
+    path: Path,
+    anchor_date: str,
+) -> None:
     by_date = {d["date"]: d for d in old_days if d.get("date")}
 
     for entry in new_days:
@@ -550,7 +563,7 @@ def save_days( old_days: list[dict], new_days: list[dict], grade: str, path: Pat
             by_date[d] = {**entry, "weekday": entry.get("weekday") or weekday_ru(d)}
 
     days = build_seven_day_window(anchor_date, grade, by_date)
-    latest = by_date.get(anchor_date) or (days[-1] if days else {})
+    latest = by_date.get(anchor_date) or (days[0] if days else {})
 
     payload = {
         "date": anchor_date,
@@ -582,10 +595,17 @@ def main() -> None:
     target_date = os.getenv("SCHEDULE_DATE", "").strip() or today_str()
     force_refresh = os.getenv("FORCE_REFRESH", "").strip().lower() in ("1", "true", "yes")
 
-    dates = [target_date]
-    if os.getenv("FETCH_NEXT_DAY", "").strip().lower() in ("1", "true", "yes"):
-        nxt = datetime.strptime(target_date, "%Y-%m-%d") + timedelta(days=1)
-        dates.append(nxt.strftime("%Y-%m-%d"))
+    # По умолчанию обходим все 7 дней вперёд (0..6). Для одной даты передай FETCH_DAYS_AHEAD=0.
+    days_ahead_env = os.getenv("FETCH_DAYS_AHEAD", "").strip()
+    if days_ahead_env != "":
+        days_ahead = max(0, min(MAX_DAYS - 1, int(days_ahead_env)))
+    elif os.getenv("FETCH_NEXT_DAY", "").strip().lower() in ("1", "true", "yes"):
+        days_ahead = 1
+    else:
+        days_ahead = MAX_DAYS - 1
+
+    base_dt = datetime.strptime(target_date, "%Y-%m-%d")
+    dates = [(base_dt + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days_ahead + 1)]
 
     out_path = Path(args.out)
     cache_path = Path(args.cache)
