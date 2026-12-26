@@ -21,19 +21,22 @@ HEADERS = {
     )
 }
 
-BLOCKED_IMG_PARTS = (
+BLOCKED_PARTS = (
     "logo",
     "icon",
     "avatar",
     "svg",
-    "/thumb/",
     "referer",
     "banner",
     "schoolmsk.ru",
     "counter",
     "yandex",
     "metrika",
+    "mc.yandex",
+    "liveinternet",
 )
+
+IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp")
 
 
 def now_iso() -> str:
@@ -57,32 +60,55 @@ def find_pub_links(html: str, page_url: str) -> list[str]:
 
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
-        if "/site/pub" in href or "pub?id=" in href:
-            full = urljoin(page_url, href)
-            if full.startswith(BASE_URL) and full not in seen:
-                seen.add(full)
-                links.append(full)
+        full = urljoin(page_url, href)
+        if not full.startswith(BASE_URL) or full in seen:
+            continue
+        low = full.lower()
+        text = (a.get_text(" ", strip=True) or "").lower()
+        if "/site/pub" in low or "pub?id=" in low or "расписан" in text or "замен" in text:
+            seen.add(full)
+            links.append(full)
     return links
 
 
-def find_schedule_image(article_html: str, article_url: str) -> str | None:
+def is_blocked_url(low: str) -> bool:
+    return any(bad in low for bad in BLOCKED_PARTS)
+
+
+def find_schedule_images(article_html: str, article_url: str) -> list[str]:
     soup = BeautifulSoup(article_html, "html.parser")
+    found = []
+    seen = set()
 
-    for img in soup.find_all("img"):
-        src = (img.get("src") or img.get("data-src") or "").strip()
-        if not src:
-            continue
-        full = urljoin(article_url, src)
+    def add_candidate(raw_url: str) -> None:
+        if not raw_url:
+            return
+        full = urljoin(article_url, raw_url.strip())
         low = full.lower()
+        if is_blocked_url(low):
+            return
+        if "/upload/" not in low and not low.endswith(IMAGE_EXTS):
+            return
+        if full not in seen:
+            seen.add(full)
+            found.append(full)
 
-        if any(bad in low for bad in BLOCKED_IMG_PARTS):
-            continue
-        if "20srv.uralschool.ru" not in low and "/upload/" not in low:
-            continue
-        if "/big/" in low:
-            return full
+    # Сначала ссылки на полноразмерные картинки
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip().lower()
+        if "/upload/" in href or href.endswith(IMAGE_EXTS):
+            add_candidate(a["href"])
 
-    return None
+    # Затем теги img
+    for img in soup.find_all("img"):
+        for attr in ("data-original", "data-src", "src"):
+            val = img.get(attr)
+            if val:
+                add_candidate(val)
+
+    # Предпочитаем /big/, но не отбрасываем остальные
+    found.sort(key=lambda u: (0 if "/big/" in u.lower() else (2 if "/thumb/" in u.lower() else 1)))
+    return found
 
 
 def download_data_url(image_url: str) -> str | None:
@@ -95,7 +121,7 @@ def download_data_url(image_url: str) -> str | None:
         b64 = base64.b64encode(r.content).decode("ascii")
         return f"data:{mime};base64,{b64}"
     except Exception as e:
-        print(f"[warn] image download failed: {e}")
+        print(f"[warn] image download failed ({image_url}): {e}")
         return None
 
 
@@ -156,7 +182,10 @@ def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str
     seen = set()
     for page in (day_url, BASE_URL):
         try:
-            for u in find_pub_links(get_html(page), page):
+            html = get_html(page)
+            found_links = find_pub_links(html, page)
+            print(f"[debug] {date_str}: {page} -> {len(found_links)} links")
+            for u in found_links:
                 if u not in seen:
                     seen.add(u)
                     pub_urls.append(u)
@@ -167,34 +196,35 @@ def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str
     last_image = None
     last_error = "No schedule image found"
 
-    for u in pub_urls[:10]:
+    for u in pub_urls[:25]:
         try:
-            img = find_schedule_image(get_html(u), u)
-            if not img:
+            imgs = find_schedule_images(get_html(u), u)
+            if not imgs:
                 continue
-            last_article = u
-            last_image = img
+            print(f"[debug] {date_str}: {u} -> {imgs[:3]}")
+            for img in imgs[:3]:
+                last_article = u
+                last_image = img
+                data_url = download_data_url(img)
+                try:
+                    parsed = ask_llm(base_url, api_key, model, data_url or img, date_str, grade)
+                except Exception:
+                    if not data_url:
+                        raise
+                    parsed = ask_llm(base_url, api_key, model, img, date_str, grade)
 
-            data_url = download_data_url(img)
-            try:
-                parsed = ask_llm(base_url, api_key, model, data_url or img, date_str, grade)
-            except Exception:
-                if not data_url:
-                    raise
-                parsed = ask_llm(base_url, api_key, model, img, date_str, grade)
-
-            if parsed["found"] and parsed["lessons"]:
-                return {
-                    "date": date_str,
-                    "grade": grade,
-                    "source_image": img,
-                    "article_url": u,
-                    "found": True,
-                    "lessons": parsed["lessons"],
-                    "updated_at": updated,
-                    "source_page": u,
-                }
-            last_error = "LLM returned found=false"
+                if parsed["found"] and parsed["lessons"]:
+                    return {
+                        "date": date_str,
+                        "grade": grade,
+                        "source_image": img,
+                        "article_url": u,
+                        "found": True,
+                        "lessons": parsed["lessons"],
+                        "updated_at": updated,
+                        "source_page": u,
+                    }
+                last_error = "LLM returned found=false"
         except Exception as e:
             last_error = str(e)
             continue
