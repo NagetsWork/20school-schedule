@@ -245,7 +245,6 @@ def normalize_lessons(lessons: list[dict], grade: str) -> list[dict]:
             })
             continue
 
-        # Если модель склеила два предмета в одной строке (например "Англ(д) / Фр.37")
         if ("англ" in low and ("фр" in low or "франц" in low)) or ("/" in subj and "фр" in low):
             out.append({
                 "period": item.get("period"),
@@ -271,7 +270,6 @@ def normalize_lessons(lessons: list[dict], grade: str) -> list[dict]:
             "note": note,
         })
 
-    # Для 10 класса: если в конце есть Французский (обычно 6/7 урок), но нет Английского (дистант) — добавляем пару
     if g == "10" and out:
         has_eng_dist = any(_is_english_dist_item(x) for x in out)
         last_idx = max(i for i, x in enumerate(out) if _is_french_item(x)) if any(_is_french_item(x) for x in out) else -1
@@ -286,7 +284,6 @@ def normalize_lessons(lessons: list[dict], grade: str) -> list[dict]:
             }
             out.insert(last_idx, eng_entry)
 
-    # Убираем точные дубликаты соседних уроков с одинаковым предметом и кабинетом
     deduped: list[dict] = []
     for item in out:
         if deduped:
@@ -361,15 +358,7 @@ def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: s
     return {"found": bool(data.get("found", bool(lessons))), "lessons": lessons}
 
 
-def fetch_day(
-    date_str: str,
-    grade: str,
-    base_url: str,
-    api_key: str,
-    model: str,
-    cache: dict,
-    force_refresh: bool = False,
-) -> dict:
+def fetch_day( date_str: str, grade: str, base_url: str, api_key: str, model: str, cache: dict, force_refresh: bool = False, ) -> dict:
     day_url = f"{BASE_URL}/site/day-events?date={date_str}"
     updated = now_iso()
 
@@ -505,7 +494,41 @@ def load_days(path: Path) -> list[dict]:
     return []
 
 
-def save_days(old_days: list[dict], new_days: list[dict], grade: str, path: Path) -> None:
+def weekday_ru(date_str: str) -> str:
+    dt = datetime.strptime(date_str, "%Y-%m-%d")
+    names = ("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье")
+    return names[dt.weekday()]
+
+
+def build_seven_day_window(anchor_date_str: str, grade: str, existing_by_date: dict[str, dict]) -> list[dict]:
+    """Формирует ровное окно из 7 дней (anchor - 3 .. anchor + 3), добивая пустые дни при необходимости."""
+    anchor = datetime.strptime(anchor_date_str, "%Y-%m-%d")
+    start = anchor - timedelta(days=3)
+    window: list[dict] = []
+
+    for offset in range(MAX_DAYS):
+        d_str = (start + timedelta(days=offset)).strftime("%Y-%m-%d")
+        entry = existing_by_date.get(d_str)
+        if entry:
+            window.append({**entry, "weekday": entry.get("weekday") or weekday_ru(d_str)})
+        else:
+            window.append({
+                "date": d_str,
+                "weekday": weekday_ru(d_str),
+                "grade": grade,
+                "source_image": None,
+                "article_url": None,
+                "found": False,
+                "from_main_fallback": False,
+                "lessons": [],
+                "updated_at": now_iso(),
+                "source_page": f"{BASE_URL}/site/day-events?date={d_str}",
+            })
+
+    return window
+
+
+def save_days( old_days: list[dict], new_days: list[dict], grade: str, path: Path, anchor_date: str, ) -> None:
     by_date = {d["date"]: d for d in old_days if d.get("date")}
 
     for entry in new_days:
@@ -517,16 +540,22 @@ def save_days(old_days: list[dict], new_days: list[dict], grade: str, path: Path
         has_new_lessons = bool(entry.get("found") and entry.get("lessons"))
 
         if has_prev_lessons and not has_new_lessons:
-            by_date[d] = {**prev, "last_error": entry.get("error"), "checked_at": entry.get("updated_at")}
+            by_date[d] = {
+                **prev,
+                "weekday": prev.get("weekday") or weekday_ru(d),
+                "last_error": entry.get("error"),
+                "checked_at": entry.get("updated_at"),
+            }
         else:
-            by_date[d] = entry
+            by_date[d] = {**entry, "weekday": entry.get("weekday") or weekday_ru(d)}
 
-    days = [by_date[k] for k in sorted(by_date.keys())][-MAX_DAYS:]
-    latest = days[-1] if days else {}
+    days = build_seven_day_window(anchor_date, grade, by_date)
+    latest = by_date.get(anchor_date) or (days[-1] if days else {})
 
     payload = {
-        "date": latest.get("date"),
+        "date": anchor_date,
         "grade": grade,
+        "window_days": MAX_DAYS,
         "source_image": latest.get("source_image"),
         "article_url": latest.get("article_url"),
         "found": latest.get("found", False),
@@ -566,9 +595,9 @@ def main() -> None:
 
     fetched = [fetch_day(d, grade, base_url, api_key, model, cache, force_refresh=force_refresh) for d in dates]
 
-    save_days(old_days, fetched, grade, out_path)
+    save_days(old_days, fetched, grade, out_path, anchor_date=target_date)
     save_cache(cache_path, cache)
-    print(f"OK: {', '.join(dates)} -> {out_path} (cache={cache_path})")
+    print(f"OK: {', '.join(dates)} -> {out_path} (window={MAX_DAYS} days, cache={cache_path})")
 
 
 if __name__ == "__main__":
