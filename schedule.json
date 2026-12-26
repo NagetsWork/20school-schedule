@@ -5,7 +5,7 @@
   "article_url": null,
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T17:16:36.431344+05:00",
+  "updated_at": "2026-12-26T17:23:50.369369+05:00",
   "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27",
   "days": [
     {
@@ -68,7 +68,9 @@
         }
       ],
       "updated_at": "2026-12-26T17:14:44.456254+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/pub?id=1577"
+      "source_page": "https://20srv.uralschool.ru/site/pub?id=1577",
+      "last_error": "LLM returned found=false",
+      "checked_at": "2026-12-26T17:21:52.324311+05:00"
     },
     {
       "date": "2026-12-26",
@@ -116,7 +118,9 @@
         }
       ],
       "updated_at": "2026-12-26T17:15:25.446574+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/pub?id=1578"
+      "source_page": "https://20srv.uralschool.ru/site/pub?id=1578",
+      "last_error": "Cached empty result",
+      "checked_at": "2026-12-26T17:23:37.537603+05:00"
     },
     {
       "date": "2026-12-27",
