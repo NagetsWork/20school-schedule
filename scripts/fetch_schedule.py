@@ -15,7 +15,7 @@ from bs4 import BeautifulSoup
 BASE_URL = "https://20srv.uralschool.ru"
 TZ_EKAT = timezone(timedelta(hours=5))
 MAX_DAYS = 7
-CACHE_VERSION = "v3"
+CACHE_VERSION = "v4_fullimg"
 
 HEADERS = {
     "User-Agent": (
@@ -90,7 +90,7 @@ def is_blocked_url(low: str) -> bool:
 
 def find_schedule_images(article_html: str, article_url: str) -> list[str]:
     soup = BeautifulSoup(article_html, "html.parser")
-    found = []
+    found: list[str] = []
     seen = set()
 
     def add_candidate(raw_url: str) -> None:
@@ -117,8 +117,10 @@ def find_schedule_images(article_html: str, article_url: str) -> list[str]:
             if val:
                 add_candidate(val)
 
-    found.sort(key=lambda u: (0 if "/big/" in u.lower() else (2 if "/thumb/" in u.lower() else 1)))
-    return found
+    non_thumb = [u for u in found if "/thumb/" not in u.lower()]
+    candidates = non_thumb if non_thumb else found
+    candidates.sort(key=lambda u: (0 if "/big/" in u.lower() else (2 if "/thumb/" in u.lower() else 1)))
+    return candidates
 
 
 def download_image_bytes(image_url: str) -> tuple[bytes | None, str]:
@@ -132,6 +134,30 @@ def download_image_bytes(image_url: str) -> tuple[bytes | None, str]:
     except Exception as e:
         print(f"[warn] image download failed ({image_url}): {e}")
         return None, "image/jpeg"
+
+
+def prepare_image_for_llm(image_bytes: bytes, mime: str, grade: str, date_str: str) -> tuple[bytes, str]:
+    """По умолчанию отправляем всю таблицу целиком (с мягким сжатием), чтобы не ломать будни/субботу."""
+    use_crop = os.getenv("USE_CROP", "0").strip().lower() in ("1", "true", "yes")
+    if use_crop:
+        return build_composite_crop(image_bytes, grade, date_str)
+
+    try:
+        from PIL import Image
+
+        img = Image.open(BytesIO(image_bytes)).convert("RGB")
+        w, h = img.size
+        max_w = int(os.getenv("MAX_IMAGE_WIDTH", "1800") or "1800")
+        if w > max_w:
+            new_h = max(1, int(h * (max_w / w)))
+            img = img.resize((max_w, new_h), Image.Resampling.LANCZOS)
+
+        buf = BytesIO()
+        img.save(buf, format="JPEG", quality=88, optimize=True)
+        return buf.getvalue(), "image/jpeg"
+    except Exception as e:
+        print(f"[warn] image resize failed, using raw bytes: {e}")
+        return image_bytes, mime
 
 
 def build_composite_crop(image_bytes: bytes, grade: str, date_str: str) -> tuple[bytes, str]:
@@ -269,172 +295,6 @@ def normalize_lessons(lessons: list[dict], grade: str) -> list[dict]:
             "room": room,
             "note": note,
         })
-
-    if g == "10" and out:
-        has_eng_dist = any(_is_english_dist_item(x) for x in out)
-        last_idx = max(i for i, x in enumerate(out) if _is_french_item(x)) if any(_is_french_item(x) for x in out) else -1
-        if last_idx != -1 and not has_eng_dist:
-            fr = out[last_idx]
-            eng_entry = {
-                "period": fr.get("period"),
-                "time": fr.get("time"),
-                "subject": "Английский",
-                "room": "дистант",
-                "note": "д",
-            }
-            out.insert(last_idx, eng_entry)
-
-    deduped: list[dict] = []
-    for item in out:
-        if deduped:
-            prev = deduped[-1]
-            if (
-                prev.get("period") == item.get("period")
-                and (prev.get("subject") or "").lower() == (item.get("subject") or "").lower()
-                and (prev.get("room") or "") == (item.get("room") or "")
-            ):
-                continue
-        deduped.append(item)
-
-    return deduped
-
-
-def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: str, grade: str) -> dict:
-    prompt = (
-        f"На картинке склеены два фрагмента школьного расписания для {date_str}: "
-        "слева — колонка времени звонков (номера/интервалы), справа через красную полосу — "
-        f"вырезанный столбец класса '{grade}а' (или '{grade}'). "
-        "Сопоставь каждую строку класса со строкой времени звонков по вертикали. "
-        "НЕ выдумывай время: если интервал не виден, ставь null. "
-        "НЕ смешивай соседние ячейки и НЕ дублируй один урок с разными кабинетами, если в ячейке один кабинет. "
-        "Если в ячейке 'Вер. и стат. 30', то subject='Вер. и стат.', room='30'. "
-        "Если в ячейке два урока через перенос (например Англ(д) и Фр.37), выведи оба отдельными элементами с тем же period и time. "
-        "Верни ТОЛЬКО валидный JSON без markdown:\n"
-        '{"found": true, "lessons": [{"period": 1, "time": "8:00-8:40", "subject": "...", "room": "...", "note": null}]}\n'
-        'Если расписания нет: {"found": false, "lessons": []}.'
-    )
-
-    body = {
-        "model": model,
-        "temperature": 0,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": image_ref}},
-                ],
-            }
-        ],
-    }
-
-    r = requests.post(
-        f"{base_url}/chat/completions",
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        json=body,
-        timeout=45,
-    )
-    if r.status_code >= 400:
-        print(f"[llm] HTTP {r.status_code}: {r.text[:600]}")
-        r.raise_for_status()
-
-    text = r.json()["choices"][0]["message"]["content"].strip()
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.I | re.S).strip()
-    data = json.loads(text)
-
-    lessons = []
-    for item in data.get("lessons") or []:
-        if isinstance(item, dict):
-            lessons.append({
-                "period": item.get("period"),
-                "time": item.get("time"),
-                "subject": str(item.get("subject") or "").strip(),
-                "room": str(item["room"]).strip() if item.get("room") not in (None, "") else None,
-                "note": str(item["note"]).strip() if item.get("note") not in (None, "") else None,
-            })
-
-    lessons = normalize_lessons(lessons, grade)
-    print(f"[llm] ok {date_str}: found={len(lessons)}")
-    return {"found": bool(data.get("found", bool(lessons))), "lessons": lessons}
-
-
-def fetch_day(
-    date_str: str,
-    grade: str,
-    base_url: str,
-    api_key: str,
-    model: str,
-    cache: dict,
-    force_refresh: bool = False,
-) -> dict:
-    day_url = f"{BASE_URL}/site/day-events?date={date_str}"
-    updated = now_iso()
-
-    pub_urls = []
-    seen = set()
-
-    try:
-        html = get_html(day_url)
-        found_links = find_pub_links(html, day_url)
-        print(f"[debug] {date_str}: {day_url} -> {len(found_links)} links")
-        for u in found_links:
-            if u not in seen:
-                seen.add(u)
-                pub_urls.append(u)
-    except Exception as e:
-        print(f"[warn] day page failed {day_url}: {e}")
-
-    used_main_fallback = False
-    if not pub_urls:
-        try:
-            html = get_html(BASE_URL)
-            found_links = find_pub_links(html, BASE_URL)
-            print(f"[debug] {date_str}: fallback {BASE_URL} -> {len(found_links)} links")
-            for u in found_links:
-                if u not in seen:
-                    seen.add(u)
-                    pub_urls.append(u)
-            used_main_fallback = True
-        except Exception as e:
-            print(f"[warn] main page failed {BASE_URL}: {e}")
-
-    last_article = None
-    last_image = None
-    last_error = "No schedule image found"
-
-    max_articles = int(os.getenv("MAX_ARTICLES", "6") or "6")
-    for u in pub_urls[:max_articles]:
-        try:
-            imgs = find_schedule_images(get_html(u), u)
-            if not imgs:
-                continue
-            img = imgs[0]
-            print(f"[debug] {date_str}: {u} -> {img}")
-            last_article = u
-            last_image = img
-
-            raw_bytes, _mime = download_image_bytes(img)
-            if not raw_bytes:
-                last_error = "Image download failed"
-                continue
-
-            cropped_bytes, crop_mime = build_composite_crop(raw_bytes, grade, date_str)
-            sha = hashlib.sha256(cropped_bytes).hexdigest()
-            cache_key = f"{sha}:{grade}:{CACHE_VERSION}"
-
-            if not force_refresh and cache_key in cache:
-                cached = cache[cache_key]
-                lessons = normalize_lessons(cached.get("lessons") or [], grade)
-                print(f"[cache] hit {date_str} ({cache_key[:12]}) -> {len(lessons)} lessons")
-                if lessons:
-                    return {
-                        "date": date_str,
-                        "grade": grade,
-                        "source_image": img,
-                        "image_sha256": sha,
-                        "article_url": u,
-                        "found": True,
-                        "from_main_fallback": used_main_fallback,
                         "lessons": lessons,
                         "updated_at": updated,
                         "source_page": u,
@@ -446,8 +306,8 @@ def fetch_day(
                 last_error = "Missing LLM_API_KEY"
                 continue
 
-            b64 = base64.b64encode(cropped_bytes).decode("ascii")
-            data_url = f"data:{crop_mime};base64,{b64}"
+            b64 = base64.b64encode(prepared_bytes).decode("ascii")
+            data_url = f"data:{prepared_mime};base64,{b64}"
             parsed = ask_llm(base_url, api_key, model, data_url, date_str, grade)
 
             cache[cache_key] = {
@@ -543,8 +403,7 @@ def save_days(
     anchor_date: str,
 ) -> None:
     by_date = {d["date"]: d for d in old_days if d.get("date")}
-
-    for entry in new_days:
+for entry in new_days:
         d = entry.get("date")
         if not d:
             continue
@@ -595,7 +454,6 @@ def main() -> None:
     target_date = os.getenv("SCHEDULE_DATE", "").strip() or today_str()
     force_refresh = os.getenv("FORCE_REFRESH", "").strip().lower() in ("1", "true", "yes")
 
-    # По умолчанию обходим все 7 дней вперёд (0..6). Для одной даты передай FETCH_DAYS_AHEAD=0.
     days_ahead_env = os.getenv("FETCH_DAYS_AHEAD", "").strip()
     if days_ahead_env != "":
         days_ahead = max(0, min(MAX_DAYS - 1, int(days_ahead_env)))
