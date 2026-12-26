@@ -1,12 +1,12 @@
 {
   "date": "2026-12-27",
   "grade": "10",
-  "source_image": "https://test.schoolmsk.ru/referer/banner",
-  "article_url": "https://20srv.uralschool.ru/site/pub?id=776",
+  "source_image": null,
+  "article_url": null,
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T16:04:09.746197+05:00",
-  "source_page": "https://20srv.uralschool.ru/site/pub?id=776",
+  "updated_at": "2026-12-26T16:08:20.954721+05:00",
+  "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27",
   "days": [
     {
       "date": "2026-12-25",
@@ -21,22 +21,24 @@
     {
       "date": "2026-12-26",
       "grade": "10",
-      "source_image": "https://test.schoolmsk.ru/referer/banner",
-      "article_url": "https://20srv.uralschool.ru/site/pub?id=1578",
+      "source_image": null,
+      "article_url": null,
       "found": false,
       "lessons": [],
-      "updated_at": "2026-12-26T16:03:37.154713+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/pub?id=1578"
+      "error": "No schedule image found",
+      "updated_at": "2026-12-26T16:08:04.669244+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-26"
     },
     {
       "date": "2026-12-27",
       "grade": "10",
-      "source_image": "https://test.schoolmsk.ru/referer/banner",
-      "article_url": "https://20srv.uralschool.ru/site/pub?id=776",
+      "source_image": null,
+      "article_url": null,
       "found": false,
       "lessons": [],
-      "updated_at": "2026-12-26T16:03:59.058072+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/pub?id=776"
+      "error": "No schedule image found",
+      "updated_at": "2026-12-26T16:08:13.197776+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27"
     }
   ]
 }
