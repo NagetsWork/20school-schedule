@@ -122,14 +122,51 @@ def download_data_url(image_url: str) -> str | None:
         return None
 
 
+def crop_column_if_possible(image_bytes: bytes, grade: str) -> bytes:
+    """Попытка вырезать нужный столбец (например 10а) с помощью PIL, если таблица широкая."""
+    try:
+        from io import BytesIO
+        from PIL import Image
+
+        img = Image.open(BytesIO(image_bytes)).convert("RGB")
+        w, h = img.size
+        if w < 900 or h < 400:
+            return image_bytes
+
+        # Примерные доли по сетке 20srv.uralschool.ru (5a..11б)
+        column_ranges = {
+            "5": (0.06, 0.31),
+            "6": (0.31, 0.56),
+            "7": (0.14, 0.52),
+            "8": (0.52, 0.99),
+            "9": (0.64, 0.85),
+            "10": (0.78, 0.94),
+            "11": (0.83, 0.995),
+        }
+        g = re.sub(r"[^0-9]", "", grade) or "10"
+        x0_frac, x1_frac = column_ranges.get(g, (0.78, 0.94))
+
+        left = max(0, int(w * x0_frac))
+        right = min(w, int(w * x1_frac))
+
+        # Берём верхнюю сетку + полосу заголовков/звонков, сохраняя читаемость
+        crop_top = img.crop((left, 0, right, h))
+        out = BytesIO()
+        crop_top.save(out, format="JPEG", quality=92)
+        return out.getvalue()
+    except Exception:
+        return image_bytes
+
+
 def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: str, grade: str) -> dict:
     prompt = (
-        f"На картинке школьная таблица расписания. Найди строго столбец '{grade}а' "
-        f"(если его нет — '{grade}'). Пройди по строкам сверху вниз для даты {date_str} "
-        "и НЕ смешивай соседние строки и столбцы. "
+        f"На картинке школьная таблица расписания (может быть вырезан столбец класса). "
+        f"Найди строго класс '{grade}а' (если его нет — '{grade}'). "
+        f"Пройди по строкам сверху вниз для даты {date_str} и НЕ смешивай соседние строки и столбцы. "
         "Если в ячейке написано 'Вер. и стат. 30', то subject='Вер. и стат.', room='30' "
         "(не переноси 'стат.' в кабинет следующего урока). "
         "Если в ячейке два урока через перенос (например Англ(д) и Матем), выведи оба отдельными элементами. "
+        "Не выдумывай время уроков, если его нет — ставь null. "
         "Верни ТОЛЬКО валидный JSON без markdown:\n"
         '{"found": true, "lessons": [{"period": 1, "time": "8:00-8:40", "subject": "...", "room": "...", "note": null}]}\n'
         'Если расписания нет: {"found": false, "lessons": []}.'
@@ -224,6 +261,16 @@ def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str
                 last_article = u
                 last_image = img
                 data_url = download_data_url(img)
+                if data_url and data_url.startswith("data:"):
+                    try:
+                        header, b64_part = data_url.split(",", 1)
+                        raw_bytes = base64.b64decode(b64_part)
+                        cropped = crop_column_if_possible(raw_bytes, grade)
+                        if cropped != raw_bytes:
+                            data_url = "data:image/jpeg;base64," + base64.b64encode(cropped).decode("ascii")
+                    except Exception:
+                        pass
+
                 try:
                     parsed = ask_llm(base_url, api_key, model, data_url or img, date_str, grade)
                 except Exception:
