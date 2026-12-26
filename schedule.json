@@ -1,45 +1,46 @@
 {
   "date": "2026-12-26",
   "grade": "10",
-  "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/44/43/444384106993d21442cfadb2ce3c50a4.jpg",
+  "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/big/44/43/444384106993d21442cfadb2ce3c50a4.jpg",
+  "article_url": "https://20srv.uralschool.ru/site/pub?id=1578",
   "found": true,
   "lessons": [
     {
       "period": 2,
-      "time": null,
+      "time": "8:50–9:30",
       "subject": "География",
       "room": "48",
       "note": null
     },
     {
       "period": 3,
-      "time": null,
+      "time": "9:40–10:20",
       "subject": "Информатика",
       "room": "31",
       "note": null
     },
     {
       "period": 4,
-      "time": null,
-      "subject": "Физ-ра",
-      "room": "2",
+      "time": "10:30–11:10",
+      "subject": "Рус.яз",
+      "room": "22",
       "note": null
     },
     {
       "period": 5,
-      "time": null,
+      "time": "11:20–12:00",
       "subject": "Литература",
       "room": "22",
       "note": null
     },
     {
       "period": 6,
-      "time": null,
+      "time": "12:10–12:50",
       "subject": "Россия — мои горизонты",
       "room": "22",
       "note": null
     }
   ],
-  "updated_at": "2026-12-26T11:46:08.039456+05:00",
+  "updated_at": "2026-12-26T11:55:14.227266+05:00",
   "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-26"
 }
