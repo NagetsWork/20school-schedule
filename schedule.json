@@ -5,13 +5,14 @@
   "article_url": null,
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T17:06:26.826267+05:00",
+  "updated_at": "2026-12-26T17:16:36.431344+05:00",
   "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27",
   "days": [
     {
       "date": "2026-12-25",
       "grade": "10",
       "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/big/ba/9f/ba9f94817316b94a6a7888c8e95a3663.jpg",
+      "image_sha256": "1d693c2f9ff96937c2598c58c55d5b45c092e8e25665cd5f7bc2b25933de0e51",
       "article_url": "https://20srv.uralschool.ru/site/pub?id=1577",
       "found": true,
       "from_main_fallback": false,
@@ -19,7 +20,7 @@
         {
           "period": 1,
           "time": "8:00-8:40",
-          "subject": "Рус.яз.",
+          "subject": "Рус.яз",
           "room": "22",
           "note": null
         },
@@ -33,7 +34,7 @@
         {
           "period": 3,
           "time": "9:50-10:30",
-          "subject": "Геомет",
+          "subject": "Геометр.",
           "room": "31",
           "note": null
         },
@@ -41,20 +42,20 @@
           "period": 4,
           "time": "10:50-11:30",
           "subject": "Химия",
-          "room": "48",
+          "room": "31",
           "note": null
         },
         {
           "period": 5,
           "time": "11:40-12:20",
-          "subject": "Литер",
-          "room": "22",
+          "subject": "Химия",
+          "room": "48",
           "note": null
         },
         {
           "period": 6,
           "time": "12:30-13:10",
-          "subject": "Анг(д)",
+          "subject": "Англ(д)",
           "room": null,
           "note": null
         },
@@ -66,54 +67,55 @@
           "note": null
         }
       ],
-      "updated_at": "2026-12-26T17:04:17.797077+05:00",
+      "updated_at": "2026-12-26T17:14:44.456254+05:00",
       "source_page": "https://20srv.uralschool.ru/site/pub?id=1577"
     },
     {
       "date": "2026-12-26",
       "grade": "10",
       "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/big/44/43/444384106993d21442cfadb2ce3c50a4.jpg",
+      "image_sha256": "27ea03dc266df6792d797a1c1ca88389cf424040bb2aae6f52b98d8b8f4e0ee5",
       "article_url": "https://20srv.uralschool.ru/site/pub?id=1578",
       "found": true,
       "from_main_fallback": false,
       "lessons": [
         {
           "period": 2,
-          "time": "8.50-9.30",
+          "time": "8:50-9:30",
           "subject": "География",
           "room": "48",
           "note": null
         },
         {
           "period": 3,
-          "time": "9.40-10.20",
+          "time": "9:40-10:20",
           "subject": "Информатика",
           "room": "31",
           "note": null
         },
         {
           "period": 4,
-          "time": "10.30-11.10",
+          "time": "10:30-11:10",
           "subject": "Физика",
           "room": "22",
           "note": null
         },
         {
           "period": 5,
-          "time": "11.20-12.00",
+          "time": "11:20-12:00",
           "subject": "Литература",
           "room": "22",
           "note": null
         },
         {
           "period": 6,
-          "time": "12.10-12.50",
-          "subject": "Россия-моя горизонты",
+          "time": "12:10-12:50",
+          "subject": "Россия-моя",
           "room": "22",
           "note": null
         }
       ],
-      "updated_at": "2026-12-26T17:05:45.370104+05:00",
+      "updated_at": "2026-12-26T17:15:25.446574+05:00",
       "source_page": "https://20srv.uralschool.ru/site/pub?id=1578"
     },
     {
