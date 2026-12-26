@@ -1,13 +1,26 @@
 {
-  "date": "2026-12-29",
+  "date": "2026-12-27",
   "grade": "10",
+  "window_days": 7,
   "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
   "article_url": "https://20srv.uralschool.ru/?section_id=12",
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T21:03:09.554810+05:00",
+  "updated_at": "2026-12-26T21:17:08.643777+05:00",
   "source_page": "https://20srv.uralschool.ru/?section_id=12",
   "days": [
+    {
+      "date": "2026-12-24",
+      "weekday": "четверг",
+      "grade": "10",
+      "source_image": null,
+      "article_url": null,
+      "found": false,
+      "from_main_fallback": false,
+      "lessons": [],
+      "updated_at": "2026-12-26T21:17:08.643668+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-24"
+    },
     {
       "date": "2026-12-25",
       "grade": "10",
@@ -70,7 +83,8 @@
       "updated_at": "2026-12-26T17:14:44.456254+05:00",
       "source_page": "https://20srv.uralschool.ru/site/pub?id=1577",
       "last_error": "HTTPSConnectionPool(host='api.tundralabs.ru', port=443): Read timed out. (read timeout=45)",
-      "checked_at": "2026-12-26T17:27:49.844604+05:00"
+      "checked_at": "2026-12-26T17:27:49.844604+05:00",
+      "weekday": "пятница"
     },
     {
       "date": "2026-12-26",
@@ -118,18 +132,21 @@
         }
       ],
       "updated_at": "2026-12-26T17:29:09.432130+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/pub?id=1578"
+      "source_page": "https://20srv.uralschool.ru/site/pub?id=1578",
+      "weekday": "суббота"
     },
     {
       "date": "2026-12-27",
       "grade": "10",
-      "source_image": null,
-      "article_url": null,
+      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
+      "article_url": "https://20srv.uralschool.ru/?section_id=12",
       "found": false,
+      "from_main_fallback": false,
       "lessons": [],
-      "error": "No schedule image found",
-      "updated_at": "2026-12-26T16:08:13.197776+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27"
+      "error": "HTTPSConnectionPool(host='api.tundralabs.ru', port=443): Read timed out. (read timeout=45)",
+      "updated_at": "2026-12-26T21:14:16.511161+05:00",
+      "source_page": "https://20srv.uralschool.ru/?section_id=12",
+      "weekday": "воскресенье"
     },
     {
       "date": "2026-12-28",
@@ -139,9 +156,10 @@
       "found": false,
       "from_main_fallback": false,
       "lessons": [],
-      "error": "LLM returned found=false",
-      "updated_at": "2026-12-26T21:02:18.711966+05:00",
-      "source_page": "https://20srv.uralschool.ru/?section_id=12"
+      "error": "HTTPSConnectionPool(host='api.tundralabs.ru', port=443): Read timed out. (read timeout=45)",
+      "updated_at": "2026-12-26T21:15:10.167879+05:00",
+      "source_page": "https://20srv.uralschool.ru/?section_id=12",
+      "weekday": "понедельник"
     },
     {
       "date": "2026-12-29",
@@ -153,7 +171,20 @@
       "lessons": [],
       "error": "Cached empty result",
       "updated_at": "2026-12-26T21:03:07.516832+05:00",
-      "source_page": "https://20srv.uralschool.ru/?section_id=12"
+      "source_page": "https://20srv.uralschool.ru/?section_id=12",
+      "weekday": "вторник"
+    },
+    {
+      "date": "2026-12-30",
+      "weekday": "среда",
+      "grade": "10",
+      "source_image": null,
+      "article_url": null,
+      "found": false,
+      "from_main_fallback": false,
+      "lessons": [],
+      "updated_at": "2026-12-26T21:17:08.643771+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-30"
     }
   ]
 }
