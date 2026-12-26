@@ -1,26 +1,14 @@
 {
-  "date": "2026-12-27",
+  "date": "2026-12-28",
   "grade": "10",
   "window_days": 7,
   "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
   "article_url": "https://20srv.uralschool.ru/?section_id=12",
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T21:17:08.643777+05:00",
+  "updated_at": "2026-12-26T21:21:55.150938+05:00",
   "source_page": "https://20srv.uralschool.ru/?section_id=12",
   "days": [
-    {
-      "date": "2026-12-24",
-      "weekday": "четверг",
-      "grade": "10",
-      "source_image": null,
-      "article_url": null,
-      "found": false,
-      "from_main_fallback": false,
-      "lessons": [],
-      "updated_at": "2026-12-26T21:17:08.643668+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-24"
-    },
     {
       "date": "2026-12-25",
       "grade": "10",
@@ -156,8 +144,8 @@
       "found": false,
       "from_main_fallback": false,
       "lessons": [],
-      "error": "HTTPSConnectionPool(host='api.tundralabs.ru', port=443): Read timed out. (read timeout=45)",
-      "updated_at": "2026-12-26T21:15:10.167879+05:00",
+      "error": "LLM returned found=false",
+      "updated_at": "2026-12-26T21:19:32.188158+05:00",
       "source_page": "https://20srv.uralschool.ru/?section_id=12",
       "weekday": "понедельник"
     },
@@ -170,7 +158,7 @@
       "from_main_fallback": false,
       "lessons": [],
       "error": "Cached empty result",
-      "updated_at": "2026-12-26T21:03:07.516832+05:00",
+      "updated_at": "2026-12-26T21:21:49.923539+05:00",
       "source_page": "https://20srv.uralschool.ru/?section_id=12",
       "weekday": "вторник"
     },
@@ -185,6 +173,18 @@
       "lessons": [],
       "updated_at": "2026-12-26T21:17:08.643771+05:00",
       "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-30"
+    },
+    {
+      "date": "2026-12-31",
+      "weekday": "четверг",
+      "grade": "10",
+      "source_image": null,
+      "article_url": null,
+      "found": false,
+      "from_main_fallback": false,
+      "lessons": [],
+      "updated_at": "2026-12-26T21:21:55.150925+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-31"
     }
   ]
 }
