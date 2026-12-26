@@ -5,17 +5,18 @@
   "article_url": null,
   "found": false,
   "lessons": [],
-  "updated_at": "2026-12-26T16:08:20.954721+05:00",
+  "updated_at": "2026-12-26T16:10:08.868775+05:00",
   "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-27",
   "days": [
     {
       "date": "2026-12-25",
       "grade": "10",
-      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/big/ba/9f/ba9f94817316b94a6a7888c8e95a3663.jpg",
-      "article_url": "https://20srv.uralschool.ru/site/pub?id=1577",
+      "source_image": null,
+      "article_url": null,
       "found": false,
       "lessons": [],
-      "updated_at": "2026-12-26T14:58:33.031020+05:00",
+      "error": "No schedule image found",
+      "updated_at": "2026-12-26T16:09:48.070343+05:00",
       "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-25"
     },
     {
@@ -26,7 +27,7 @@
       "found": false,
       "lessons": [],
       "error": "No schedule image found",
-      "updated_at": "2026-12-26T16:08:04.669244+05:00",
+      "updated_at": "2026-12-26T16:09:59.150084+05:00",
       "source_page": "https://20srv.uralschool.ru/site/day-events?date=2026-12-26"
     },
     {
