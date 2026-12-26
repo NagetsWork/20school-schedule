@@ -1,5 +1,6 @@
 import argparse
 import base64
+import hashlib
 import json
 import os
 import re
@@ -39,7 +40,6 @@ BLOCKED_PARTS = (
 
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp")
 
-# Примерные доли ширины таблицы 5а..11б (подлежат проверке по debug_crop_<date>.jpg)
 COLUMN_RANGES = {
     "5": (0.065, 0.305),
     "6": (0.305, 0.555),
@@ -60,7 +60,7 @@ def today_str() -> str:
 
 
 def get_html(url: str) -> str:
-    r = requests.get(url, headers=HEADERS, timeout=15)
+    r = requests.get(url, headers=HEADERS, timeout=12)
     r.raise_for_status()
     return r.text
 
@@ -122,7 +122,7 @@ def find_schedule_images(article_html: str, article_url: str) -> list[str]:
 
 def download_image_bytes(image_url: str) -> tuple[bytes | None, str]:
     try:
-        r = requests.get(image_url, headers=HEADERS, timeout=20)
+        r = requests.get(image_url, headers=HEADERS, timeout=15)
         r.raise_for_status()
         mime = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
         if not mime.startswith("image/"):
@@ -134,7 +134,6 @@ def download_image_bytes(image_url: str) -> tuple[bytes | None, str]:
 
 
 def build_composite_crop(image_bytes: bytes, grade: str, date_str: str) -> tuple[bytes, str]:
-    """Склеивает колонку звонков слева и нужный столбец класса для точного чтения времени и уроков."""
     try:
         from PIL import Image, ImageDraw
 
@@ -166,7 +165,7 @@ def build_composite_crop(image_bytes: bytes, grade: str, date_str: str) -> tuple
         canvas.paste(col_crop, (bells_crop.width + gap, 0))
 
         buf = BytesIO()
-        canvas.save(buf, format="JPEG", quality=94)
+        canvas.save(buf, format="JPEG", quality=92)
         cropped_bytes = buf.getvalue()
 
         if os.getenv("DEBUG_CROP", "").strip().lower() in ("1", "true", "yes"):
@@ -178,6 +177,24 @@ def build_composite_crop(image_bytes: bytes, grade: str, date_str: str) -> tuple
     except Exception as e:
         print(f"[warn] crop failed, using original: {e}")
         return image_bytes, "image/jpeg"
+
+
+def load_cache(cache_path: Path) -> dict:
+    if not cache_path.exists():
+        return {}
+    try:
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_cache(cache_path: Path, cache: dict) -> None:
+    if len(cache) > 500:
+        keys = list(cache.keys())[-500:]
+        cache = {k: cache[k] for k in keys}
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: str, grade: str) -> dict:
@@ -212,7 +229,7 @@ def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: s
         f"{base_url}/chat/completions",
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         json=body,
-        timeout=50,
+        timeout=45,
     )
     if r.status_code >= 400:
         print(f"[llm] HTTP {r.status_code}: {r.text[:600]}")
@@ -237,7 +254,14 @@ def ask_llm(base_url: str, api_key: str, model: str, image_ref: str, date_str: s
     return {"found": bool(data.get("found", bool(lessons))), "lessons": lessons}
 
 
-def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str) -> dict:
+def fetch_day(
+    date_str: str,
+    grade: str,
+    base_url: str,
+    api_key: str,
+    model: str,
+    cache: dict,
+) -> dict:
     day_url = f"{BASE_URL}/site/day-events?date={date_str}"
     updated = now_iso()
 
@@ -273,43 +297,74 @@ def fetch_day(date_str: str, grade: str, base_url: str, api_key: str, model: str
     last_image = None
     last_error = "No schedule image found"
 
-    for u in pub_urls[:10]:
+    max_articles = int(os.getenv("MAX_ARTICLES", "6") or "6")
+    for u in pub_urls[:max_articles]:
         try:
             imgs = find_schedule_images(get_html(u), u)
             if not imgs:
                 continue
-            print(f"[debug] {date_str}: {u} -> {imgs[:2]}")
-            for img in imgs[:2]:
-                last_article = u
-                last_image = img
-                raw_bytes, mime = download_image_bytes(img)
-                data_url = None
-                if raw_bytes:
-                    cropped_bytes, crop_mime = build_composite_crop(raw_bytes, grade, date_str)
-                    b64 = base64.b64encode(cropped_bytes).decode("ascii")
-                    data_url = f"data:{crop_mime};base64,{b64}"
+            img = imgs[0]
+            print(f"[debug] {date_str}: {u} -> {img}")
+            last_article = u
+            last_image = img
 
-                try:
-                    parsed = ask_llm(base_url, api_key, model, data_url or img, date_str, grade)
-                except Exception:
-                    if not raw_bytes:
-                        raise
-                    fallback_url = f"data:{mime};base64," + base64.b64encode(raw_bytes).decode("ascii")
-                    parsed = ask_llm(base_url, api_key, model, fallback_url, date_str, grade)
+            raw_bytes, _mime = download_image_bytes(img)
+            if not raw_bytes:
+                last_error = "Image download failed"
+                continue
 
-                if parsed["found"] and parsed["lessons"]:
+            cropped_bytes, crop_mime = build_composite_crop(raw_bytes, grade, date_str)
+            sha = hashlib.sha256(cropped_bytes).hexdigest()
+            cache_key = f"{sha}:{grade}"
+
+            if cache_key in cache:
+                cached = cache[cache_key]
+                print(f"[cache] hit {date_str} ({cache_key[:12]}) -> {len(cached.get('lessons') or [])} lessons")
+                lessons = cached.get("lessons") or []
+                if lessons:
                     return {
                         "date": date_str,
                         "grade": grade,
                         "source_image": img,
+                        "image_sha256": sha,
                         "article_url": u,
                         "found": True,
                         "from_main_fallback": used_main_fallback,
-                        "lessons": parsed["lessons"],
+                        "lessons": lessons,
                         "updated_at": updated,
                         "source_page": u,
                     }
-                last_error = "LLM returned found=false"
+                last_error = "Cached empty result"
+                continue
+
+            if not api_key:
+                last_error = "Missing LLM_API_KEY"
+                continue
+
+            b64 = base64.b64encode(cropped_bytes).decode("ascii")
+            data_url = f"data:{crop_mime};base64,{b64}"
+            parsed = ask_llm(base_url, api_key, model, data_url, date_str, grade)
+
+            cache[cache_key] = {
+                "found": bool(parsed["found"] and parsed["lessons"]),
+                "lessons": parsed["lessons"],
+                "updated_at": updated,
+            }
+
+            if parsed["found"] and parsed["lessons"]:
+                return {
+                    "date": date_str,
+                    "grade": grade,
+                    "source_image": img,
+                    "image_sha256": sha,
+                    "article_url": u,
+                    "found": True,
+                    "from_main_fallback": used_main_fallback,
+                    "lessons": parsed["lessons"],
+                    "updated_at": updated,
+                    "source_page": u,
+                }
+            last_error = "LLM returned found=false"
         except Exception as e:
             last_error = str(e)
             continue
@@ -380,6 +435,7 @@ def save_days(old_days: list[dict], new_days: list[dict], grade: str, path: Path
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="schedule.json")
+    parser.add_argument("--cache", default="vision_cache.json")
     args = parser.parse_args()
 
     grade = (os.getenv("TARGET_GRADE") or os.getenv("SCHOOL_GRADE") or "10").strip()
@@ -394,10 +450,16 @@ def main() -> None:
         dates.append(nxt.strftime("%Y-%m-%d"))
 
     out_path = Path(args.out)
+    cache_path = Path(args.cache)
+
     old_days = load_days(out_path)
-    fetched = [fetch_day(d, grade, base_url, api_key, model) for d in dates]
+    cache = load_cache(cache_path)
+
+    fetched = [fetch_day(d, grade, base_url, api_key, model, cache) for d in dates]
+
     save_days(old_days, fetched, grade, out_path)
-    print(f"OK: {', '.join(dates)} -> {out_path}")
+    save_cache(cache_path, cache)
+    print(f"OK: {', '.join(dates)} -> {out_path} (cache={cache_path})")
 
 
 if __name__ == "__main__":
