@@ -1,123 +1,160 @@
 {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "grade": "10",
   "window_days": 7,
-  "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/big/44/43/444384106993d21442cfadb2ce3c50a4.jpg",
-  "article_url": "https://20srv.uralschool.ru/site/pub?id=1578",
+  "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/44/43/444384106993d21442cfadb2ce3c50a4.jpg",
+  "article_url": "https://20srv.uralschool.ru/?section_id=12",
   "found": true,
   "lessons": [
     {
       "period": 2,
-      "time": "8:50-9:30",
+      "time": null,
       "subject": "География",
       "room": "48",
       "note": null
     },
     {
       "period": 3,
-      "time": "9:40-10:20",
+      "time": null,
       "subject": "Информатика",
       "room": "31",
       "note": null
     },
     {
       "period": 4,
-      "time": "10:30-11:10",
+      "time": null,
       "subject": "Рус.яз.",
       "room": "22",
       "note": null
     },
     {
       "period": 5,
-      "time": "11:20-12:00",
+      "time": null,
       "subject": "Литература",
       "room": "22",
       "note": null
     },
     {
       "period": 6,
-      "time": "12:10-12:50",
+      "time": null,
       "subject": "Россия-мои горизонты",
       "room": "22",
       "note": null
     }
   ],
-  "updated_at": "2026-12-26T22:21:32.695841+05:00",
-  "source_page": "https://20srv.uralschool.ru/site/pub?id=1578",
+  "updated_at": "2026-12-27T14:57:21.797005+05:00",
+  "source_page": "https://20srv.uralschool.ru/?section_id=12",
   "days": [
     {
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "grade": "10",
-      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/big/44/43/444384106993d21442cfadb2ce3c50a4.jpg",
-      "image_sha256": "27ea03dc266df6792d797a1c1ca88389cf424040bb2aae6f52b98d8b8f4e0ee5",
-      "article_url": "https://20srv.uralschool.ru/site/pub?id=1578",
+      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/44/43/444384106993d21442cfadb2ce3c50a4.jpg",
+      "image_sha256": "98478d3aeab25208b6504f72a0a74aa6945b732de3a85882672f359fe1ae56cd",
+      "article_url": "https://20srv.uralschool.ru/?section_id=12",
       "found": true,
       "from_main_fallback": false,
       "lessons": [
         {
           "period": 2,
-          "time": "8:50-9:30",
+          "time": null,
           "subject": "География",
           "room": "48",
           "note": null
         },
         {
           "period": 3,
-          "time": "9:40-10:20",
+          "time": null,
           "subject": "Информатика",
           "room": "31",
           "note": null
         },
         {
           "period": 4,
-          "time": "10:30-11:10",
+          "time": null,
           "subject": "Рус.яз.",
           "room": "22",
           "note": null
         },
         {
           "period": 5,
-          "time": "11:20-12:00",
+          "time": null,
           "subject": "Литература",
           "room": "22",
           "note": null
         },
         {
           "period": 6,
-          "time": "12:10-12:50",
+          "time": null,
           "subject": "Россия-мои горизонты",
           "room": "22",
           "note": null
         }
       ],
-      "updated_at": "2026-12-26T22:19:32.007658+05:00",
-      "source_page": "https://20srv.uralschool.ru/site/pub?id=1578",
-      "weekday": "суббота"
-    },
-    {
-      "date": "2026-12-27",
-      "grade": "10",
-      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
-      "article_url": "https://20srv.uralschool.ru/?section_id=12",
-      "found": false,
-      "from_main_fallback": false,
-      "lessons": [],
-      "error": "HTTPSConnectionPool(host='api.tundralabs.ru', port=443): Read timed out. (read timeout=60)",
-      "updated_at": "2026-12-26T22:20:26.224349+05:00",
+      "updated_at": "2026-12-27T14:56:00.013590+05:00",
       "source_page": "https://20srv.uralschool.ru/?section_id=12",
       "weekday": "воскресенье"
     },
     {
       "date": "2026-12-28",
       "grade": "10",
-      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/thumb/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
-      "article_url": "https://20srv.uralschool.ru/?section_id=12",
-      "found": false,
+      "source_image": "https://20srv.uralschool.ru/upload/sc20srv_new/images/big/ee/a9/eea9f25430fb3d4808e72b98aedf70f3.jpg",
+      "image_sha256": "888d30caa83663c31d4826ce7125661b9fea6f9ebc64be54074b34976e8602fc",
+      "article_url": "https://20srv.uralschool.ru/site/pub?id=1579",
+      "found": true,
       "from_main_fallback": false,
-      "lessons": [],
-      "error": "LLM returned found=false",
-      "updated_at": "2026-12-26T21:19:32.188158+05:00",
-      "source_page": "https://20srv.uralschool.ru/?section_id=12",
+      "lessons": [
+        {
+          "period": 1,
+          "time": "8.15-8.55",
+          "subject": "Кл.ч.",
+          "room": "22",
+          "note": null
+        },
+        {
+          "period": 2,
+          "time": "9.05-9.45",
+          "subject": "Общес",
+          "room": "40",
+          "note": null
+        },
+        {
+          "period": 3,
+          "time": "10.05-10.45",
+          "subject": "Физика",
+          "room": "47",
+          "note": null
+        },
+        {
+          "period": 4,
+          "time": "11.05-11.45",
+          "subject": "Алгебр",
+          "room": "30",
+          "note": null
+        },
+        {
+          "period": 5,
+          "time": "11.55-12.35",
+          "subject": "Алгебр",
+          "room": "30",
+          "note": null
+        },
+        {
+          "period": 6,
+          "time": "12.45-13.25",
+          "subject": "12.40-вок,к-с",
+          "room": null,
+          "note": null
+        },
+        {
+          "period": 7,
+          "time": "13.35-14.15",
+          "subject": "Общес",
+          "room": "дистант",
+          "note": "д"
+        }
+      ],
+      "updated_at": "2026-12-27T14:56:37.885045+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/pub?id=1579",
       "weekday": "понедельник"
     },
     {
@@ -168,6 +205,18 @@
       "lessons": [],
       "updated_at": "2026-12-26T21:43:19.855988+05:00",
       "source_page": "https://20srv.uralschool.ru/site/day-events?date=2027-01-01"
+    },
+    {
+      "date": "2027-01-02",
+      "weekday": "суббота",
+      "grade": "10",
+      "source_image": null,
+      "article_url": null,
+      "found": false,
+      "from_main_fallback": false,
+      "lessons": [],
+      "updated_at": "2026-12-27T14:57:21.796991+05:00",
+      "source_page": "https://20srv.uralschool.ru/site/day-events?date=2027-01-02"
     }
   ]
 }
